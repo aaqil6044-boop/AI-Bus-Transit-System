@@ -1681,7 +1681,9 @@
                     saved: savedForAssistant(),
                     lang: state.lang === "kn" ? "kn" : undefined
                 })
-            }, 40000);
+            // The server has a short Gemini budget and an immediate built-in fallback;
+            // do not leave the phone UI blocked for the old 40-second window.
+            }, 12000);
             const data = result.data;
             if (!data || (!result.ok && !data.reply)) throw apiError(result, "The assistant could not answer");
             if (pending) {

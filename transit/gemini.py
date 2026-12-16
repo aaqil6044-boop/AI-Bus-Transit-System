@@ -36,17 +36,17 @@ from urllib.request import Request, getproxies, urlopen
 API_ROOT = os.environ.get("GEMINI_API_ROOT", "https://generativelanguage.googleapis.com/v1beta").rstrip("/")
 DEFAULT_MODEL = "gemini-3.1-flash-lite"   # free tier, fast, supports function calling
 DEFAULT_FALLBACK_MODELS = ("gemini-3.5-flash-lite",)
-CONNECT_SECONDS = 6          # opening the connection to Google
-TOTAL_SECONDS = 24           # all attempts together; then the built-in helper answers at once
+CONNECT_SECONDS = 3          # opening the connection to Google
+TOTAL_SECONDS = 10           # keep the chat responsive; then the built-in helper answers at once
 
 
 def _timeout_setting() -> float:
-    """How long to wait for Gemini's answer (GEMINI_TIMEOUT, 3-60 s, default 15)."""
+    """How long to wait for Gemini's answer (GEMINI_TIMEOUT, 3-20 s, default 8)."""
     try:
-        value = float(os.environ.get("GEMINI_TIMEOUT", "") or 15)
+        value = float(os.environ.get("GEMINI_TIMEOUT", "") or 8)
     except ValueError:
-        value = 15.0
-    return min(60.0, max(3.0, value))
+        value = 8.0
+    return min(20.0, max(3.0, value))
 
 
 TIMEOUT_SECONDS = _timeout_setting()
@@ -249,7 +249,10 @@ def _generate(body: dict, config: dict, transport, timeout: float):
     last_status, last_data, last_model, last_error = 503, {}, config["model"], None
     deadline = time.monotonic() + max(timeout, TOTAL_SECONDS)
     for model_index, model in enumerate(models):
-        attempts = 2 if model_index == 0 else 1
+        # One attempt per model keeps a transient Gemini problem from making the user
+        # wait through the same slow request twice.  A configured fallback model is
+        # still tried inside the same short deadline.
+        attempts = 1
         url = f"{API_ROOT}/models/{model}:generateContent"
         for attempt in range(attempts):
             left = deadline - time.monotonic()
@@ -283,8 +286,8 @@ def _generate(body: dict, config: dict, transport, timeout: float):
             if more_attempts:
                 next_step = "retrying" if attempt + 1 < attempts else "trying fallback model"
                 _log(f"HTTP {last_status} from model {model}; {next_step}", config["key"])
-                if transport is None:
-                    time.sleep(0.4 * (2 ** attempt))
+                # Do not sleep before the fallback model: the response budget is for
+                # the traveller, not for exponential backoff.
     return last_status, last_data, last_model, last_error
 
 
@@ -360,7 +363,7 @@ def build_request(message: str, *, origin_name=None, destination_name=None, pref
     return {
         "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": contents,
-        "generationConfig": {"thinkingConfig": {"thinkingLevel": "MINIMAL"}, "maxOutputTokens": 512},
+        "generationConfig": {"thinkingConfig": {"thinkingLevel": "MINIMAL"}, "maxOutputTokens": 128},
         "tools": TOOLS,
         "toolConfig": {"functionCallingConfig": {"mode": "ANY",
                                                  "allowedFunctionNames": ["plan_journey", "swap_trip",
