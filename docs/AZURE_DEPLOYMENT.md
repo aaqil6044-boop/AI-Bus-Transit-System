@@ -23,6 +23,8 @@ sudo journalctl -u bengaluru-otp -u bengaluru-app -n 100 --no-pager
 /opt/bengaluru-transit/deploy/azure/verify.sh
 ```
 
+The public service also exposes `GET /api/ready`. It returns HTTP 200 only when the SQLite database exists and OpenTripPlanner responds. Azure or an external monitor can use this endpoint to distinguish a running process from a ready transit service. Gemini is optional and therefore does not make readiness fail.
+
 The Gemini key belongs in the host secret file, not in Git:
 
 ```text

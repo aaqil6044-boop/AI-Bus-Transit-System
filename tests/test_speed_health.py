@@ -108,6 +108,21 @@ class ServerSpeedTests(unittest.TestCase):
         status, _headers, body = self.get("/api/health")
         self.assertEqual(sorted(json.loads(body)["services"]), sorted(health.SERVICES))
 
+    def test_readiness_probe_requires_database_and_router(self):
+        with patch.object(app_module, "router_status", return_value=True):
+            status, _headers, body = self.get("/api/ready")
+        payload = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertTrue(payload["ready"] and payload["database"] and payload["router"])
+
+        with patch.object(app_module, "router_status", return_value=False):
+            status, _headers, body = self.get("/api/ready")
+        payload = json.loads(body)
+        self.assertEqual(status, 503)
+        self.assertFalse(payload["ready"])
+        self.assertTrue(payload["database"])
+        self.assertFalse(payload["router"])
+
 
 class HealthTrackerTests(unittest.TestCase):
     def test_latest_result_decides(self):
