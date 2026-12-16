@@ -6424,6 +6424,30 @@
         }
     }
 
+    // Keep the phone view honest about its network dependency. The page shell can
+    // stay visible offline, but planning and live positions still need a connection.
+    function setupConnectionStatus() {
+        const indicator = $("connectionStatus");
+        if (!indicator || typeof window === "undefined") return;
+        const label = indicator.querySelector(".connection-status-label");
+        const render = (online, checking = false) => {
+            const stateName = checking ? "checking" : online ? "online" : "offline";
+            indicator.dataset.state = stateName;
+            const text = checking ? "Checking" : online ? "Online" : "Offline";
+            if (label) label.textContent = text;
+            indicator.title = online
+                ? "Internet connection available"
+                : "Offline: the saved shell is available, but planning needs a connection";
+            indicator.setAttribute("aria-label", text);
+        };
+        render(navigator.onLine !== false);
+        window.addEventListener("offline", () => render(false));
+        window.addEventListener("online", () => {
+            render(true, true);
+            window.setTimeout(() => render(navigator.onLine !== false), 900);
+        });
+    }
+
     function setupWhatsNew() {
         const box = $("whatsNew");
         if (!box || store.get("bt.seen.features-2", false)) return;
@@ -6442,6 +6466,7 @@
         setupWhatsNew();
         setupTalkSnapUsual();
         setupInstallableApp();
+        setupConnectionStatus();
         restoreReminder();
         $("guideAlertToggle")?.addEventListener("click", () => {
             state.journey.alertsOn = !state.journey.alertsOn;

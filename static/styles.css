@@ -296,6 +296,27 @@ input:focus-visible {
     font-size: 10px;
 }
 
+.connection-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 0 10px;
+    border: 1px solid rgba(98, 230, 168, .28);
+    border-radius: 999px;
+    background: rgba(8, 18, 31, .72);
+    color: #b9d7c8;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    backdrop-filter: blur(18px);
+}
+.connection-status-dot { width: 7px; height: 7px; border-radius: 50%; background: #62e6a8; box-shadow: 0 0 0 3px rgba(98, 230, 168, .13); }
+.connection-status[data-state="offline"] { border-color: rgba(251, 191, 36, .45); color: #ffe4a0; }
+.connection-status[data-state="offline"] .connection-status-dot { background: #fbbf24; box-shadow: 0 0 0 3px rgba(251, 191, 36, .14); }
+.connection-status[data-state="checking"] { border-color: rgba(94, 167, 255, .4); color: #c7ddff; }
+.connection-status[data-state="checking"] .connection-status-dot { background: #5ea7ff; box-shadow: 0 0 0 3px rgba(94, 167, 255, .14); }
+
 
 /* =========================================================
    COMMAND PANEL
@@ -2729,6 +2750,8 @@ body.map-focus #sideDock .dock-splitter { opacity: 0; pointer-events: none; }
     body:has(#routePanel.open) .top-actions,
     body:has(#journeyGuide:not([hidden])) .top-actions,
     body:has(#liveBusPanel:not([hidden])) .top-actions { gap: 6px; }
+    .connection-status { min-height: 30px; padding: 0 8px; font-size: 10px; }
+    .connection-status-label { display: none; }
     body.talk-mode .quick-assist-button,
     body:has(#chatPanel.open) .quick-assist-button { display: none; }
     .quick-assist-button.listening { background: linear-gradient(135deg, #9b7cf4, #5ea7ff); }
