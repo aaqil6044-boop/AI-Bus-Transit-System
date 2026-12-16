@@ -203,7 +203,7 @@ class GeminiAssistantTests(unittest.TestCase):
         self.assertNotIn("toolConfig", sent[1])
         self.assertEqual((result["engine"], result["intent"]), ("gemini", "plan"))
 
-    def test_transient_overload_retries_then_uses_fallback_model(self):
+    def test_transient_overload_uses_fallback_model_without_duplicate_wait(self):
         calls = []
         def fake(url, body, key, timeout):
             calls.append(url)
@@ -212,7 +212,7 @@ class GeminiAssistantTests(unittest.TestCase):
             return 200, call("reply", text="Ready to help.", kind="smalltalk")
         result, planner = self.ask("can you help me?", fake)
         self.assertEqual((result["engine"], result["reply"]), ("gemini", "Ready to help."))
-        self.assertEqual(sum("gemini-3.1-flash-lite" in url for url in calls), 2)
+        self.assertEqual(sum("gemini-3.1-flash-lite" in url for url in calls), 1)
         self.assertIn("gemini-3.5-flash-lite", calls[-1])
         planner.assert_not_called()
 
@@ -239,7 +239,7 @@ class GeminiAssistantTests(unittest.TestCase):
         self.assertEqual([c["role"] for c in body["contents"]], ["user"], "history starts with the traveller and alternates")
         self.assertIn("Sunday 17:40", body["contents"][0]["parts"][0]["text"])
         self.assertEqual(body["generationConfig"]["thinkingConfig"]["thinkingLevel"], "MINIMAL")
-        self.assertEqual(body["generationConfig"]["maxOutputTokens"], 512)
+        self.assertEqual(body["generationConfig"]["maxOutputTokens"], 128)
         names = [f["name"] for f in body["tools"][0]["functionDeclarations"]]
         self.assertEqual(names, ["plan_journey", "check_live_buses", "swap_trip", "reply"])
 
