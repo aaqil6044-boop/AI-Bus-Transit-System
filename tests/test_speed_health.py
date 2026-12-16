@@ -105,8 +105,10 @@ class ServerSpeedTests(unittest.TestCase):
         self.assertNotIn(os.environ.get("GEMINI_API_KEY", "no-key-set-here") or "no-key", page)
 
     def test_health_reports_services(self):
-        status, _headers, body = self.get("/api/health")
+        status, headers, body = self.get("/api/health")
         self.assertEqual(sorted(json.loads(body)["services"]), sorted(health.SERVICES))
+        self.assertRegex(headers.get("X-Response-Time-Ms", ""), r"^\d+\.\d$")
+        self.assertRegex(headers.get("Server-Timing", ""), r"^app;dur=\d+\.\d$")
 
 
 class HealthTrackerTests(unittest.TestCase):

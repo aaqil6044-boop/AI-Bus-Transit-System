@@ -25,6 +25,8 @@ node tests/kannada-page.test.cjs
 - Frontend: all six listed suites passed
 - Backend wall-clock duration: 17.394 seconds on the development machine
 
+The JSON API adds `X-Response-Time-Ms` and `Server-Timing` headers to API responses. Use these headers when recording Azure response-time measurements so the presentation separates application time from browser/network time.
+
 The skipped tests depend on network or external-feed conditions. A skipped test is not treated as a real-world accuracy result.
 
 ## Evaluation measures
