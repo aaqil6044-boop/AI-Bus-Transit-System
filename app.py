@@ -310,6 +310,18 @@ class TransitHandler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def _handle_api_get(self, request_path: str, query: dict) -> bool:
+        if request_path == "/api/ready":
+            database_ready = TRANSIT_DATABASE.exists()
+            router_ready = bool(router_status())
+            ready = database_ready and router_ready
+            self._json_response({
+                "ready": ready,
+                "database": database_ready,
+                "router": router_ready,
+                "build": BUILD,
+                "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            }, status=HTTPStatus.OK if ready else HTTPStatus.SERVICE_UNAVAILABLE)
+            return True
         if request_path == "/api/health":
             self._json_response({
                 "ok": True,
