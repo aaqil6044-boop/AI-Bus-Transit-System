@@ -235,6 +235,7 @@ class TransitHandler(SimpleHTTPRequestHandler):
         super().send_error(code, message, explain)
 
     def do_GET(self):
+        self._request_started = time.perf_counter()
         parsed = urlparse(self.path)
         request_path = parsed.path
         try:
@@ -401,6 +402,7 @@ class TransitHandler(SimpleHTTPRequestHandler):
         return False
 
     def do_POST(self):
+        self._request_started = time.perf_counter()
         path = urlparse(self.path).path
         try:
             self._handle_post(path)
@@ -528,6 +530,11 @@ class TransitHandler(SimpleHTTPRequestHandler):
             body = gzip.compress(body, compresslevel=5, mtime=0)
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        started = getattr(self, "_request_started", None)
+        if started is not None:
+            elapsed_ms = max(0.0, (time.perf_counter() - started) * 1000)
+            self.send_header("X-Response-Time-Ms", f"{elapsed_ms:.1f}")
+            self.send_header("Server-Timing", f"app;dur={elapsed_ms:.1f}")
         if compressed:
             self.send_header("Content-Encoding", "gzip")
             self.send_header("Vary", "Accept-Encoding")
