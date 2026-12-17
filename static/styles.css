@@ -3145,6 +3145,49 @@ body.journey-mode:not(.journey-details) .brand { display: none !important; }
 .nav-recenter[hidden] { display: none !important; }
 @media (min-width: 761px) { .nav-recenter { left: calc(var(--nav-side, 420px) + (100vw - var(--nav-side, 420px)) / 2); bottom: 28px; } }
 
+/* ===================== Layout stability pass =====================
+   Keep the three desktop surfaces in separate zones and make the phone a
+   single-surface workflow.  These rules intentionally come last so they win
+   over the older, incremental breakpoint overrides above. */
+@media (min-width: 1440px) {
+    /* Search card, results strip, and the side dock never share horizontal space. */
+    .route-panel.open:not(.expanded) { left: 570px; right: 27px; }
+    body:has(#sideDock.has-panel) .route-panel.open:not(.expanded) {
+        left: 570px;
+        right: calc(min(488px, calc(100vw - 44px)) + 44px);
+    }
+    body:has(.route-panel.open.expanded) #sideDock { display: none; }
+    body:has(.route-panel.open.expanded) .route-panel.open { left: 27px; right: 27px; }
+}
+
+@media (min-width: 1200px) and (max-width: 1439px) {
+    /* At laptop widths the dock occupies the upper-right zone and the result
+       strip gets a shorter, separate lower zone instead of overlapping it. */
+    #sideDock { width: min(400px, calc(100vw - 54px)); bottom: calc(min(40dvh, 390px) + 54px); }
+    .route-panel.open:not(.expanded) { left: 27px; right: 27px; max-height: min(36dvh, 340px); }
+    body:has(.route-panel.open.expanded) #sideDock { display: none; }
+    body:has(.route-panel.open.expanded) .route-panel.open { left: 27px; right: 27px; }
+}
+
+@media (max-width: 760px) {
+    /* Results and live guidance are separate modes on a phone. Hiding the
+       search card while results are open prevents controls being trapped
+       underneath the bottom sheet; closing results restores it. */
+    body:has(.route-panel.open:not(.collapsed)) .command-panel { display: none; }
+    body:has(.route-panel.open) #sideDock { display: none; }
+    .route-panel.open:not(.expanded) {
+        height: min(50dvh, 460px) !important;
+        max-height: min(50dvh, 460px) !important;
+        min-height: 220px;
+        z-index: 50;
+    }
+    .route-panel.open.expanded { z-index: 55; }
+    #sideDock { z-index: 45; }
+    .route-panel-header, #sideDock > section > .dock-head { min-height: 52px; }
+    .route-panel-actions button, .dock-panel-actions button, .dock-tab,
+    .guide-controls button { min-width: 44px; min-height: 44px; }
+}
+
 /* On the bus: stop countdown */
 .nav-stops[hidden] { display: none !important; }
 .nav-stops { margin: 8px 14px 0; padding: 9px 12px; border-radius: 14px; background: rgba(26, 115, 232, .12); border: 1px solid rgba(94, 151, 246, .4); }
