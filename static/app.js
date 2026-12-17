@@ -302,7 +302,13 @@
             state.map.on("load", markMapReady);
 
             state.map.on("click", (event) => {
-                if (!state.pickPointType) return;
+                // A normal tap on the map means "let me look around".  Dismiss
+                // the journey banner/sheet, while preserving explicit map-pick
+                // mode for choosing an origin or destination.
+                if (!state.pickPointType) {
+                    enterMapFocus();
+                    return;
+                }
                 const type = state.pickPointType;
                 invalidateJourney();
                 const point = normalizeStop({
