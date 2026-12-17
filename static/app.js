@@ -4395,7 +4395,12 @@
         if (!dock?.classList) return;
         dock.classList.toggle("tab-guide", tab === "guide");
         dock.classList.toggle("tab-live", tab === "live");
-        dock.querySelectorAll?.(".dock-tab").forEach(button => button.setAttribute("aria-selected", String(button.dataset.tab === tab)));
+        dock.querySelectorAll?.(".dock-tab").forEach(button => {
+            const selected = button.dataset.tab === tab;
+            button.setAttribute("aria-selected", String(selected));
+            button.setAttribute("aria-controls", button.dataset.tab === "guide" ? "journeyGuide" : "liveBusPanel");
+            button.setAttribute("tabindex", selected ? "0" : "-1");
+        });
     }
 
     function syncDock({ guideOpened = false, liveOpened = false } = {}) {
@@ -4544,12 +4549,25 @@
         syncDock();
         refreshAll();
 
-        dock.querySelectorAll(".dock-tab").forEach(button => button.addEventListener("click", () => {
-            setDockTab(button.dataset.tab);
-            // Choosing a tab from the smallest size opens the sheet enough to read it.
-            if (dock.classList.contains("peek")) setDockHeight(dockSnapHeights().half);
-            refreshSoon();
-        }));
+        dock.querySelectorAll(".dock-tab").forEach(button => {
+            button.addEventListener("click", () => {
+                setDockTab(button.dataset.tab);
+                // Choosing a tab from the smallest size opens the sheet enough to read it.
+                if (dock.classList.contains("peek")) setDockHeight(dockSnapHeights().half);
+                refreshSoon();
+            });
+            button.addEventListener("keydown", event => {
+                if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+                const tabs = [...dock.querySelectorAll('.dock-tab')];
+                if (!tabs.length) return;
+                event.preventDefault();
+                const current = Math.max(0, tabs.indexOf(button));
+                const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+                    : (current + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+                tabs[next].focus();
+                tabs[next].click();
+            });
+        });
 
         const toggleFold = (panel) => {
             if (!panel) return;
