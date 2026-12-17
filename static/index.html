@@ -11,7 +11,7 @@
     <link rel="icon" href="/static/icons/icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
     
-<link rel="stylesheet" href="/static/styles.css?v=20261217-layout-1">
+<link rel="stylesheet" href="/static/styles.css?v=20261217-phone-1">
 <link rel="stylesheet" href="/static/vendor/maplibre-gl.css">
 </head>
 
@@ -518,7 +518,7 @@
         <button type="button" role="tab" class="dock-tab" data-tab="guide" aria-selected="true" data-i18n>🧭 Journey steps</button>
         <button type="button" role="tab" class="dock-tab" data-tab="live" aria-selected="false" data-i18n>🚌 Live buses</button>
     </div>
-    <section id="journeyGuide" class="journey-guide" hidden aria-label="Journey guidance">
+    <section id="journeyGuide" class="journey-guide" role="tabpanel" tabindex="0" hidden aria-label="Journey guidance">
         <div class="dock-head" title="Click to fold or unfold"><div class="dock-titles"><div class="eyebrow" data-i18n>YOUR JOURNEY · DEVICE GPS</div><div class="dock-sum" id="guideSum"></div></div><div class="dock-panel-actions"><button type="button" class="dock-fold" data-target="journeyGuide" aria-label="Fold this panel" title="Fold / unfold">▾</button><button type="button" class="dock-max" data-target="journeyGuide" aria-label="Give this panel the most room" title="Make this panel big">⤢</button></div></div>
         <div id="guideAlert" class="guide-alert" role="alert" hidden></div>
         <h2 id="guideTitle"></h2>
@@ -541,7 +541,7 @@
     </section>
     <div id="dockSplitter" class="dock-splitter" role="separator" aria-orientation="horizontal" tabindex="0"
          aria-label="Drag to share space between journey steps and live buses (double-click to reset)" title="Drag to resize · double-click to share equally"><span></span></div>
-    <section id="liveBusPanel" class="journey-guide live-bus-panel" hidden aria-label="BMTC live buses">
+    <section id="liveBusPanel" class="journey-guide live-bus-panel" role="tabpanel" tabindex="0" hidden aria-label="BMTC live buses">
         <div class="dock-head" title="Click to fold or unfold"><div class="dock-titles"><div class="eyebrow" data-i18n>BMTC LIVE VEHICLES</div><div class="dock-sum" id="liveSum"></div></div><div class="dock-panel-actions"><button type="button" class="dock-fold" data-target="liveBusPanel" aria-label="Fold this panel" title="Fold / unfold">▾</button><button type="button" class="dock-max" data-target="liveBusPanel" aria-label="Give this panel the most room" title="Make this panel big">⤢</button></div></div>
         <div class="live-head">
         <h2 id="liveBusTitle">Route buses</h2>
@@ -593,8 +593,8 @@
 
 
 <script src="/static/vendor/maplibre-gl.js"></script>
-    <script src="/static/i18n.js?v=20261217-layout-1"></script>
-    <script src="/static/app.js?v=20261217-layout-1"></script>
+    <script src="/static/i18n.js?v=20261217-phone-1"></script>
+    <script src="/static/app.js?v=20261217-phone-1"></script>
 </body>
 </html>
 

@@ -3186,6 +3186,28 @@ body.journey-mode:not(.journey-details) .brand { display: none !important; }
     .route-panel-header, #sideDock > section > .dock-head { min-height: 52px; }
     .route-panel-actions button, .dock-panel-actions button, .dock-tab,
     .guide-controls button { min-width: 44px; min-height: 44px; }
+
+    /* Phone controls are thumb-sized and never squeeze into a second line. */
+    .command-panel, .route-panel, #sideDock, #sideDock > section { box-sizing: border-box; }
+    .command-panel .primary-button { width: 100%; min-height: 50px; margin-top: 12px; }
+    .quick-actions { gap: 8px; margin-top: 10px; padding-bottom: 5px; }
+    .quick-actions .quick-chip { flex: 0 0 auto; min-height: 42px; padding-inline: 13px; }
+    .route-panel-header { align-items: flex-start; }
+    .route-panel-header > div:first-child { min-width: 0; }
+    .route-panel-header h2 { max-width: calc(100vw - 130px); line-height: 1.2; }
+    .route-panel-content { padding-bottom: max(8px, env(safe-area-inset-bottom, 0px)); }
+    .route-panel #routeResults { padding: 2px 2px 12px; }
+    .route-panel #routeResults > .route-card { border-radius: 16px; }
+    #sideDock .dock-tabs { overflow-x: auto; scrollbar-width: none; }
+    #sideDock .dock-tabs::-webkit-scrollbar { display: none; }
+    #sideDock .dock-tab { flex: 1 0 0; white-space: nowrap; }
+    #sideDock .dock-head { gap: 8px; }
+    #sideDock .dock-titles { overflow: hidden; }
+    #sideDock .dock-sum { font-size: 14px; }
+    #sideDock .live-top-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    #sideDock .live-top-controls button { min-width: 0; padding-inline: 8px; }
+    #sideDock .guide-controls button { flex: 1 1 calc(50% - 8px); }
+    #sideDock .live-bus-vehicle { margin-inline: 0; }
 }
 
 /* On the bus: stop countdown */
