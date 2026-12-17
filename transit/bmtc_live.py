@@ -23,6 +23,7 @@ import os
 import re
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler, Request, build_opener
@@ -401,8 +402,17 @@ def live_route(route_number: str, stop_lat: float | None = None,
         int(route_id) for candidate in candidates
         if (route_id := candidate.get("routeparentid") or candidate.get("routeParentId")) is not None
     ))[:2]
-    details_by_route = [(route_id, _post("SearchByRouteDetails_v4", {"routeid": int(route_id), "servicetypeid": 0}))
-                        for route_id in route_ids]
+    # A short route code can resolve to two BMTC route variants.  Their detail
+    # calls are independent, so fetch them together: the live panel should
+    # wait for the slower BMTC response only once, without changing which
+    # variants are checked or how their results are merged.
+    def fetch_details(route_id: int) -> tuple[int, dict]:
+        return route_id, _post("SearchByRouteDetails_v4", {
+            "routeid": int(route_id), "servicetypeid": 0,
+        })
+
+    with ThreadPoolExecutor(max_workers=min(2, len(route_ids))) as executor:
+        details_by_route = list(executor.map(fetch_details, route_ids))
     reliability.record_in_background(route_number, details_by_route)
     branches = _parse_branches(details_by_route)
     board = (float(stop_lat), float(stop_lon)) if stop_lat is not None else None
