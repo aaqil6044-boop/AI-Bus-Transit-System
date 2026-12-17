@@ -3227,3 +3227,29 @@ body.journey-mode:not(.journey-details) .brand { display: none !important; }
 .nav-stop-list li.more { color: #9fb3c4; font-size: 12px; padding-left: 19px; }
 .nav-reroute { width: 100%; margin: 6px 0 4px; padding: 10px 12px; border-radius: 12px; font-weight: 800; font-size: 14px; cursor: pointer;
     background: rgba(26, 115, 232, .2); border: 1px solid rgba(94, 151, 246, .55); color: #e8f0fe; }
+
+/* Let users inspect the map while journey controls are open. A normal map
+   tap enters map focus; the existing Show trip panels control restores them. */
+.nav-head, .nav-sheet, .nav-controls, .nav-back {
+    transition: transform .42s cubic-bezier(.2, .8, .2, 1), opacity .32s ease;
+}
+body.map-focus.journey-mode .nav-head {
+    transform: translateY(calc(-100% - 40px));
+    opacity: 0;
+    pointer-events: none;
+}
+body.map-focus.journey-mode .nav-sheet {
+    transform: translateY(calc(100% + 40px));
+    opacity: 0;
+    pointer-events: none;
+}
+body.map-focus.journey-mode .nav-controls {
+    transform: translateX(calc(100% + 40px));
+    opacity: 0;
+    pointer-events: none;
+}
+body.map-focus.journey-mode .nav-back {
+    transform: translate(-50%, calc(-100% - 40px));
+    opacity: 0;
+    pointer-events: none;
+}
