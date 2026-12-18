@@ -20,6 +20,7 @@
         chatHistory: [],
         userMarker: null,
         liveBus: { route: "", key: "", timer: null, markers: [], session: 0 },
+        stopOverlay: { controller: null, timer: null, request: 0 },
         originTimer: null,
         destinationTimer: null,
         isListening: false,
@@ -286,7 +287,11 @@
                 "bottom-right"
             );
 
-            state.map.on("zoomend", () => spreadBusMarkers());
+            state.map.on("zoomend", () => {
+                spreadBusMarkers();
+                scheduleStopOverlay();
+            });
+            state.map.on("moveend", scheduleStopOverlay);
             state.map.on("rotate", () => state.liveBus.markers.forEach(entry => {
                 const element = entry.marker.getElement();
                 if (element?.dataset?.bearing) setMarkerDirection(element, Number(element.dataset.bearing));
@@ -367,12 +372,105 @@
         });
     }
 
+    // Stop dots are intentionally hidden at the city view.  Loading only the
+    // visible rectangle at a close zoom keeps the map readable and avoids
+    // downloading thousands of points before the traveller asks to inspect an
+    // area.
+    const STOP_OVERLAY_ZOOM = 15.4;
+    const STOP_SOURCE_ID = "transit-stops";
+    const STOP_LAYER_ID = "transit-stop-circles";
+    const EMPTY_STOP_COLLECTION = { type: "FeatureCollection", features: [] };
+
+    function setupStopOverlay() {
+        if (!state.map || state.map.getSource(STOP_SOURCE_ID)) return;
+        state.map.addSource(STOP_SOURCE_ID, { type: "geojson", data: EMPTY_STOP_COLLECTION });
+        state.map.addLayer({
+            id: STOP_LAYER_ID,
+            type: "circle",
+            source: STOP_SOURCE_ID,
+            minzoom: STOP_OVERLAY_ZOOM,
+            paint: {
+                "circle-radius": ["interpolate", ["linear"], ["zoom"], STOP_OVERLAY_ZOOM, 3.5, 19, 6],
+                "circle-color": "#57e5a7",
+                "circle-opacity": 0.9,
+                "circle-stroke-color": "#0b1b2a",
+                "circle-stroke-width": 1.5,
+                "circle-stroke-opacity": 0.95
+            }
+        });
+        state.map.on("click", STOP_LAYER_ID, (event) => {
+            const feature = event?.features?.[0];
+            if (!feature || !window.maplibregl?.Popup) return;
+            const name = escapeHtml(feature.properties?.name || "BMTC bus stop");
+            const stopId = escapeHtml(feature.properties?.id || "");
+            new maplibregl.Popup({ offset: 12, closeButton: true })
+                .setLngLat(event.lngLat)
+                .setHTML(`<strong>${name}</strong><small>BMTC stop${stopId ? ` · ${stopId}` : ""}</small>`)
+                .addTo(state.map);
+        });
+        state.map.on("mouseenter", STOP_LAYER_ID, () => {
+            if (state.map?.getCanvas) state.map.getCanvas().style.cursor = "pointer";
+        });
+        state.map.on("mouseleave", STOP_LAYER_ID, () => {
+            if (state.map?.getCanvas) state.map.getCanvas().style.cursor = "";
+        });
+    }
+
+    function clearStopOverlay() {
+        const source = state.map?.getSource?.(STOP_SOURCE_ID);
+        if (source?.setData) source.setData(EMPTY_STOP_COLLECTION);
+        if (state.stopOverlay.controller) state.stopOverlay.controller.abort();
+    }
+
+    async function refreshStopOverlay() {
+        const map = state.map;
+        const source = map?.getSource?.(STOP_SOURCE_ID);
+        if (!map || !source?.setData || !map.getBounds || !map.getZoom || map.getZoom() < STOP_OVERLAY_ZOOM) {
+            clearStopOverlay();
+            return;
+        }
+        const bounds = map.getBounds();
+        if (!bounds?.getWest || !bounds.getSouth || !bounds.getEast || !bounds.getNorth) return;
+        if (state.stopOverlay.controller) state.stopOverlay.controller.abort();
+        const controller = new AbortController();
+        state.stopOverlay.controller = controller;
+        const requestId = ++state.stopOverlay.request;
+        const params = new URLSearchParams({
+            west: bounds.getWest().toFixed(5), south: bounds.getSouth().toFixed(5),
+            east: bounds.getEast().toFixed(5), north: bounds.getNorth().toFixed(5), limit: "350"
+        });
+        try {
+            const result = await fetchJson(`/api/stops/viewport?${params}`, { signal: controller.signal }, 8000);
+            if (controller.signal.aborted || requestId !== state.stopOverlay.request || !result.ok) return;
+            const stops = Array.isArray(result.data?.stops) ? result.data.stops : [];
+            source.setData({
+                type: "FeatureCollection",
+                features: stops.map(stop => ({
+                    type: "Feature",
+                    geometry: { type: "Point", coordinates: [Number(stop.lon), Number(stop.lat)] },
+                    properties: { id: String(stop.id || ""), name: String(stop.name || "BMTC bus stop") }
+                })).filter(feature => Number.isFinite(feature.geometry.coordinates[0]) && Number.isFinite(feature.geometry.coordinates[1]))
+            });
+        } catch (error) {
+            if (error?.name !== "AbortError") console.debug("Stop overlay unavailable", error);
+        } finally {
+            if (state.stopOverlay.controller === controller) state.stopOverlay.controller = null;
+        }
+    }
+
+    function scheduleStopOverlay() {
+        clearTimeout(state.stopOverlay.timer);
+        state.stopOverlay.timer = setTimeout(refreshStopOverlay, 180);
+    }
+
     // "load" waits for the first map tiles. Routes only need the map style, so when tiles are slow or
     // blocked the map is treated as ready once its style has loaded (after a short grace period).
     function markMapReady() {
         if (state.mapReady || !state.map) return;
         state.mapReady = true;
         addMapAccent();
+        setupStopOverlay();
+        scheduleStopOverlay();
         requestAnimationFrame(() => state.map.resize());
         setTimeout(() => state.map?.resize(), 250);
         setTimeout(() => state.map?.resize(), 1000);

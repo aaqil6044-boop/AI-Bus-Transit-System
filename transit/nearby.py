@@ -15,6 +15,42 @@ WALK_METERS_PER_MINUTE = 75
 BOUNDS = (12.65, 13.45, 77.20, 78.00)
 
 
+def viewport_stops(database, west: float, south: float, east: float, north: float, *, limit: int = 350) -> list[dict]:
+    """Return the BMTC stops visible in a map rectangle.
+
+    This is deliberately a small, read-only query used by the map when the
+    traveller zooms in.  It never loads the whole stop table into the page and
+    excludes metro entries, which are not bus boarding points in this app.
+    """
+    try:
+        west, south, east, north = float(west), float(south), float(east), float(north)
+    except (TypeError, ValueError) as error:
+        raise ValueError("Send west, south, east, and north map bounds.") from error
+    if not all(math.isfinite(value) for value in (west, south, east, north)):
+        raise ValueError("Map bounds must be finite numbers.")
+    if south > north:
+        south, north = north, south
+    if south < BOUNDS[0] or north > BOUNDS[1] or west < BOUNDS[2] or east > BOUNDS[3]:
+        # A map can include a little area outside Bengaluru, but reject a
+        # wildly large request instead of accidentally returning the database.
+        if north - south > 1.1 or east - west > 1.1:
+            raise ValueError("Zoom in further to load bus stops.")
+        south, north = max(south, BOUNDS[0]), min(north, BOUNDS[1])
+        west, east = max(west, BOUNDS[2]), min(east, BOUNDS[3])
+    limit = max(25, min(int(limit), 500))
+    if north <= south or east <= west:
+        return []
+    with closing(sqlite3.connect(str(database))) as conn:
+        rows = conn.execute(
+            "SELECT stop_id, stop_name, stop_lat, stop_lon FROM stops "
+            "WHERE stop_lat BETWEEN ? AND ? AND stop_lon BETWEEN ? AND ? "
+            "AND stop_id NOT LIKE 'METRO:%' ORDER BY stop_name LIMIT ?",
+            (south, north, west, east, limit),
+        ).fetchall()
+    return [{"id": str(stop_id), "name": str(name), "lat": float(lat), "lon": float(lon)}
+            for stop_id, name, lat, lon in rows]
+
+
 def _meters(lat1, lon1, lat2, lon2) -> float:
     x = math.radians(lon2 - lon1) * math.cos(math.radians((lat1 + lat2) / 2))
     return 6371000 * math.hypot(x, math.radians(lat2 - lat1))
