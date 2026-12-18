@@ -80,11 +80,12 @@ const response = vehicles => ({ok: true, json: async () => ({available: true, ve
     state.liveBus.journeys = [{route_numbers: ['248']}];
     state.liveBus.routes = ['248'];
     state.liveBus.boardingStop = {id: 'boarding', name: 'Boarding stop', lat: 13, lon: 77.5};
-    request = async () => response([bus('near'), {...bus('far'), lon: 77.65}]);
+    state.liveBus.alightStop = {id: 'alighting', name: 'Alighting stop', lat: 13.01, lon: 77.51};
+    request = async () => response([{...bus('near'), relevance: 'approaching'}, {...bus('far'), lon: 77.65, relevance: 'unverified'}]);
     await refreshLiveBuses(1);
-    assert.equal(state.liveBus.markers.length, 1, 'shows only buses near the selected boarding stop');
+    assert.equal(state.liveBus.markers.length, 1, 'shows only direction-verified buses for a planned trip');
     assert.equal(state.liveBus.markers[0].id, 'near');
-    assert.match(elements.get('liveBusMeta').textContent, /1 farther than 4 km not shown/);
+    assert.match(elements.get('liveBusMeta').textContent, /not shown because BMTC could not verify their direction/);
     let resolve;
     request = () => new Promise(r => {resolve = r;});
     state.liveBus.routes = null;
