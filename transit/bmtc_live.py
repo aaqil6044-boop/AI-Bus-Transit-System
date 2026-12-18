@@ -23,6 +23,7 @@ import os
 import re
 import threading
 import time
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from urllib.error import HTTPError, URLError
@@ -205,8 +206,54 @@ def _nearest_station(stations: list[dict], lat: float, lon: float):
     return best
 
 
+def _name_key(value: str | None) -> str:
+    """Normalize a planner/BMTC stop name for conservative matching."""
+    text = unicodedata.normalize("NFKD", str(value or "")).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]", "", text.casefold())
+
+
+def _named_station(stations: list[dict], requested: str | None):
+    """Find the BMTC stop named by the planner, preferring exact matches.
+
+    OTP and BMTC often use different coordinates for the same stop and may
+    spell terminal names differently (for example KBS versus Kempegowda Bus
+    Station). Names are used only when they are unambiguous; otherwise the
+    existing coordinate match remains the safety fallback.
+    """
+    key = _name_key(requested)
+    if len(key) < 4:
+        return None
+    aliases = {
+        "kbs": {"kbs", "majestic", "kempegowdabusstation", "kempegowdabusstand"},
+        "kempegowda": {"kbs", "majestic", "kempegowdabusstation", "kempegowdabusstand"},
+        "majestic": {"kbs", "majestic", "kempegowdabusstation", "kempegowdabusstand"},
+    }
+    keys = {key} | aliases.get(key, set())
+    matches = [station for station in stations if _name_key(station.get("name")) in keys]
+    if len(matches) == 1:
+        return (0.0, matches[0])
+    # A longer planner name can contain the BMTC spelling, but do not use
+    # short fragments that could match several stops on a route.
+    if len(key) >= 8:
+        contains = [station for station in stations
+                    if _name_key(station.get("name")) in key or key in _name_key(station.get("name"))]
+        if len(contains) == 1:
+            return (0.0, contains[0])
+    return None
+
+
+def _match_station(stations: list[dict], lat: float, lon: float, name: str | None,
+                   limit_m: float):
+    named = _named_station(stations, name)
+    if named:
+        return named
+    nearest = _nearest_station(stations, lat, lon)
+    return nearest if nearest and nearest[0] <= limit_m else None
+
+
 def _match_direction(branches: list[dict], board: tuple[float, float] | None,
-                     alight: tuple[float, float] | None) -> dict:
+                     alight: tuple[float, float] | None, board_name: str | None = None,
+                     alight_name: str | None = None) -> dict:
     """Find every branch in which the boarding stop comes before the alighting stop.
 
     ``valid`` holds (branch, board match, alight match) for each such branch,
@@ -218,14 +265,14 @@ def _match_direction(branches: list[dict], board: tuple[float, float] | None,
         return {**empty, "note": "No boarding stop was supplied, so the direction of travel cannot be checked."}
     candidates = []
     for branch in branches:
-        near_board = _nearest_station(branch["stations"], *board)
-        if not near_board or near_board[0] > BOARD_MATCH_M:
+        near_board = _match_station(branch["stations"], *board, board_name, BOARD_MATCH_M)
+        if not near_board:
             continue
         if alight is None:
             candidates.append((near_board[0], branch, near_board, None))
             continue
-        near_alight = _nearest_station(branch["stations"], *alight)
-        if (near_alight and near_alight[0] <= ALIGHT_MATCH_M and
+        near_alight = _match_station(branch["stations"], *alight, alight_name, ALIGHT_MATCH_M)
+        if (near_alight and
                 near_alight[1]["index"] > near_board[1]["index"]):
             candidates.append((near_board[0] + near_alight[0], branch, near_board, near_alight))
     if not candidates:
@@ -361,7 +408,8 @@ def _classify(item: dict, branch: dict, match: dict) -> dict:
 
 def live_route(route_number: str, stop_lat: float | None = None,
                stop_lon: float | None = None, *, force_refresh: bool = False,
-               alight_lat: float | None = None, alight_lon: float | None = None) -> dict:
+               alight_lat: float | None = None, alight_lon: float | None = None,
+               stop_name: str | None = None, alight_name: str | None = None) -> dict:
     route_number = str(route_number).strip()
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 .-]{0,29}", route_number):
         raise ValueError("Choose a valid BMTC route number.")
@@ -375,8 +423,12 @@ def live_route(route_number: str, stop_lat: float | None = None,
     cache_key = route_number.casefold()
     if stop_lat is not None:
         cache_key += f"|{float(stop_lat):.4f},{float(stop_lon):.4f}"
+    if stop_name:
+        cache_key += f"|{_name_key(stop_name)}"
     if alight_lat is not None:
         cache_key += f">{float(alight_lat):.4f},{float(alight_lon):.4f}"
+    if alight_name:
+        cache_key += f">{_name_key(alight_name)}"
     cached = _cached_route(cache_key)
     if cached and not force_refresh:
         return cached
@@ -417,7 +469,7 @@ def live_route(route_number: str, stop_lat: float | None = None,
     branches = _parse_branches(details_by_route)
     board = (float(stop_lat), float(stop_lon)) if stop_lat is not None else None
     alight = (float(alight_lat), float(alight_lon)) if alight_lat is not None else None
-    match = _match_direction(branches, board, alight)
+    match = _match_direction(branches, board, alight, stop_name, alight_name)
 
     # One physical bus may be reported on both branches (stale data); keep the
     # freshest report, and treat an exact tie as unverifiable.
