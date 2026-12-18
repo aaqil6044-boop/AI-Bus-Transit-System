@@ -391,6 +391,26 @@ class TransitHandler(SimpleHTTPRequestHandler):
             except ValueError as error:
                 self._json_response({"error": str(error)}, status=HTTPStatus.BAD_REQUEST)
             return True
+        if request_path == "/api/stops/viewport":
+            from transit.nearby import viewport_stops
+            if not TRANSIT_DATABASE.exists():
+                self._json_response({"stops": [], "error": DATABASE_HELP}, status=HTTPStatus.SERVICE_UNAVAILABLE)
+                return True
+            try:
+                number = lambda name: float(query.get(name, [""])[0])
+                west, south, east, north = (number(name) for name in ("west", "south", "east", "north"))
+                limit = int(float(query.get("limit", ["350"])[0]))
+                # The short cache makes panning back over the same area instant
+                # without keeping stale stop data around for long.
+                key = (f"stops-viewport|{round(west, 4)}|{round(south, 4)}|"
+                       f"{round(east, 4)}|{round(north, 4)}|{limit}")
+                stops = remembered(key, 30, lambda: viewport_stops(
+                    TRANSIT_DATABASE, west, south, east, north, limit=limit))
+                self._json_response({"stops": stops, "source": "BMTC GTFS stop database"})
+            except (TypeError, ValueError) as error:
+                self._json_response({"stops": [], "error": str(error) or "Send valid map bounds."},
+                                    status=HTTPStatus.BAD_REQUEST)
+            return True
         if request_path == "/api/weather":
             from transit import weather
             try:

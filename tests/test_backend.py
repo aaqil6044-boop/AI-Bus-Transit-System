@@ -642,6 +642,22 @@ class HttpContractTests(unittest.TestCase):
         self.assertTrue(health["ok"] and health["database"])
         self.assertIsInstance(health["router"], bool)
 
+    def test_viewport_stops_returns_only_visible_bus_stops(self):
+        status, _, payload = self.request(
+            "/api/stops/viewport?west=77.70&south=12.96&east=77.74&north=12.98"
+        )
+        data = json.loads(payload)
+        self.assertEqual(status, 200)
+        self.assertEqual([stop["name"] for stop in data["stops"]], ["White Field"])
+        self.assertEqual(data["source"], "BMTC GTFS stop database")
+
+    def test_viewport_stops_rejects_an_unbounded_request(self):
+        status, _, payload = self.request(
+            "/api/stops/viewport?west=70&south=5&east=85&north=20"
+        )
+        self.assertEqual(status, 400)
+        self.assertIn("Zoom in further", json.loads(payload)["error"])
+
     def test_router_down_is_a_clear_503(self):
         with patch.object(app_module, "plan_journey", side_effect=otp.RouterUnavailable("The route engine is not running.")):
             status, kind, payload = self.request("/api/plan", {"origin_stop_id": "1", "destination_stop_id": "2"})
