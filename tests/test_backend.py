@@ -554,6 +554,15 @@ class LiveRelevanceTests(unittest.TestCase):
         self.assertIsNone(result["boarding_stop"])
         self.assertFalse(result["direction"]["verified"])
 
+    def test_stop_names_recover_a_match_when_planner_coordinates_differ(self):
+        result = self.live(feed(up_buses=[(fixture_bus("a", 0, 10), 0)]),
+                           board=(12.90, 77.60), alight=(12.91, 77.61),
+                           stop_name="Stop 2", alight_name="Stop 5")
+        self.assertTrue(result["direction"]["verified"])
+        self.assertEqual(result["direction"]["board_station"]["name"], "Stop 2")
+        self.assertEqual(result["direction"]["alight_station"]["name"], "Stop 5")
+        self.assertEqual(result["vehicles"][0]["relevance"], "approaching")
+
     def test_cache_does_not_mix_different_destinations(self):
         bmtc_live._cache.clear()
         post = feed(up_buses=[(fixture_bus("a", 0, 10), 0)])

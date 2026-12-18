@@ -2575,9 +2575,11 @@
                     if (job.boardingStop) {
                         query.set("stop_lat", String(job.boardingStop.lat));
                         query.set("stop_lon", String(job.boardingStop.lon));
+                        if (job.boardingStop.name) query.set("stop_name", String(job.boardingStop.name));
                         if (job.alightStop) {
                             query.set("alight_lat", String(job.alightStop.lat));
                             query.set("alight_lon", String(job.alightStop.lon));
+                            if (job.alightStop.name) query.set("alight_name", String(job.alightStop.name));
                         }
                     }
                     try {
@@ -5656,6 +5658,7 @@
         if (info.metro || !info.line || !Number.isFinite(info.stopLat)) return "";
         try {
             const query = new URLSearchParams({ q: info.line, stop_lat: String(info.stopLat), stop_lon: String(info.stopLon) });
+            if (info.stop) query.set("stop_name", String(info.stop));
             const response = await fetch(`/api/bmtc/route?${query}`, { cache: "no-store" });
             const data = await response.json();
             const coming = (data.vehicles || []).filter(bus => bus.relevance === "approaching")
@@ -6019,6 +6022,7 @@
         if (!usual.line || !usual.board || !Number.isFinite(Number(usual.board.lat))) return "";
         try {
             const query = new URLSearchParams({ q: usual.line, stop_lat: String(usual.board.lat), stop_lon: String(usual.board.lon) });
+            if (usual.board.name) query.set("stop_name", String(usual.board.name));
             const response = await fetch(`/api/bmtc/route?${query}`, { cache: "no-store" });
             const data = await response.json();
             if (!response.ok || !data.available) return tr("Live position for {line} is not available right now.", { line: usual.line });

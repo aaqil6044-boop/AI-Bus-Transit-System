@@ -347,7 +347,9 @@ class TransitHandler(SimpleHTTPRequestHandler):
                 result = live_route(
                     route_number, number("stop_lat"), number("stop_lon"),
                     force_refresh=query.get("refresh", [""])[0] == "1",
-                    alight_lat=number("alight_lat"), alight_lon=number("alight_lon"))
+                    alight_lat=number("alight_lat"), alight_lon=number("alight_lon"),
+                    stop_name=query.get("stop_name", [""])[0] or None,
+                    alight_name=query.get("alight_name", [""])[0] or None)
                 # Lay each bus's "heading" line along the route's own roads from the timetable.
                 if TRANSIT_DATABASE.exists():
                     heading_paths.attach(TRANSIT_DATABASE, result)
