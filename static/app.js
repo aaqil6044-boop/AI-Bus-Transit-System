@@ -2616,7 +2616,12 @@
             const hiddenAlt = altResults.flatMap(item => item.hidden || []);
             const direction = data.direction || null;
             const boardingPoint = live.boardingStop ? [live.boardingStop.lon, live.boardingStop.lat] : stopLngLat(state.origin);
-            const scoped = !!(live.routes && live.journeys?.length === 1 && boardingPoint);
+            // A planned trip with both endpoints can be direction-checked.
+            // A boarding-stop-only lookup keeps the older nearby-feed view,
+            // because there is no destination against which to determine the
+            // correct branch.
+            const scoped = !!(live.routes && live.journeys?.length === 1 && live.boardingStop && boardingPoint);
+            const strictScoped = scoped && !!live.alightStop;
             const buses = [...unique.values()];
             const reportedCount = buses.filter(bus => bus.group !== "alternate").length;
             buses.forEach(bus => {
@@ -2628,8 +2633,12 @@
                     ? Math.round(haversineMeters(point, [Number(bus.lon), Number(bus.lat)])) : null;
             });
             let shownAll = buses;
-            if (scoped) {
-                // Verified approaching buses are always relevant; anything unverified only counts when close.
+            if (strictScoped) {
+                // Never draw a random route bus for a planned journey. If
+                // BMTC cannot confirm the branch, keep it out of both the
+                // map and the primary list until the next refresh.
+                shownAll = buses.filter(bus => bus.relevance === "approaching" || liveBusKey(bus) === live.selectedBusId);
+            } else if (scoped) {
                 shownAll = buses.filter(bus => bus.relevance === "approaching" ||
                     (bus.distance_m !== null && bus.distance_m <= 4000) || liveBusKey(bus) === live.selectedBusId);
             }
@@ -2675,6 +2684,7 @@
                     : `${plural(shownMain.length, "bus")} on ${lineName} near ${stopName} · direction not verified`;
             } else if (live.routes) {
                 status = hiddenAll.length ? `No bus is heading to ${stopName} right now.`
+                    : strictScoped && reportedCount ? `No verified ${lineName} bus is heading to ${stopName} right now.`
                     : scoped && reportedCount ? `No ${lineName} bus within 4 km of ${stopName} right now.`
                     : `No live position for ${lineName} right now.`;
             } else {
@@ -2684,7 +2694,8 @@
             if (shownMain.length) meta.push(`${freshCount} of ${shownMain.length} live${freshCount < shownMain.length ? `, ${shownMain.length - freshCount} old or untimed` : ""}`);
             if (shownMain.length && direction?.verified && unverified.length) meta.push(`${unverified.length} direction not verified`);
             if (hiddenAll.length) meta.push(`${hiddenAll.length} not shown (${hiddenPassed} already passed, ${hiddenOpposite} other direction)`);
-            if (scoped && reportedCount > shownMain.length && !hiddenAll.length) meta.push(`${reportedCount - shownMain.length} farther than 4 km not shown`);
+            if (strictScoped && reportedCount > shownMain.length && !hiddenAll.length) meta.push(`${reportedCount - shownMain.length} route buses not shown because BMTC could not verify their direction`);
+            else if (scoped && reportedCount > shownMain.length && !hiddenAll.length) meta.push(`${reportedCount - shownMain.length} farther than 4 km not shown`);
             if (shownAlt.length) meta.push(`+${plural(shownAlt.length, "bus")} on other options below`);
             else if (altJobs.length) meta.push(`none for the other ${altJobs.length === 1 ? "option" : `${altJobs.length} options`}`);
             if (unmatched.length) meta.push(`${unmatched.length} route code${unmatched.length === 1 ? " has" : "s have"} no exact BMTC match`);
@@ -2733,7 +2744,7 @@
             const altHtml = altJobs.length
                 ? `<details class="live-route-details live-alternates"${shownMain.length ? "" : " open"}><summary>Alternate options: ${shownAlt.length ? `${shownAlt.length} bus${shownAlt.length === 1 ? "" : "es"}` : "no buses reported"}</summary>${shownAlt.length ? rows(shownAlt) : `<div class="live-bus-vehicle">BMTC reports no bus close to or heading for the other options' boarding stops (${escapeHtml(altJobs.map(job => `${job.name} at ${job.boardingStop?.name || "start"}`).join(" · "))}).</div>`}</details>` : "";
             $("liveBusList").innerHTML = linesNote + (shownMain.length
-                ? `${note}${rows(approaching)}${unverified.length ? `<details class="live-route-details"${approaching.length ? "" : " open"}><summary>${unverified.length} on this route, direction not verified</summary>${rows(unverified)}</details>` : ""}${hiddenHtml}${altHtml}`
+                ? `${note}${rows(approaching)}${!strictScoped && unverified.length ? `<details class="live-route-details"${approaching.length ? "" : " open"}><summary>${unverified.length} on this route, direction not verified</summary>${rows(unverified)}</details>` : ""}${hiddenHtml}${altHtml}`
                 : `${note}<div class="live-bus-vehicle">${hiddenAll.length ? "BMTC publishes buses on this route, but none are heading toward your boarding stop right now." : "No bus marker can be shown until BMTC publishes a vehicle position."} The planned route is still on the map, and journey guidance can be started below.</div>${hiddenHtml}${altHtml}`);
             // Buses reported at the same spot (common at depots and terminals) are fanned out a little
             // so every marker can be seen and tapped; the position itself is not changed.
