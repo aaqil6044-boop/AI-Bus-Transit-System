@@ -126,7 +126,7 @@
         if (banner) banner.hidden = true;
     }
 
-    const APP_BUILD = "2026-12-19-bmtc2-live-1";   // must match BUILD in app.py
+    const APP_BUILD = "2026-12-19-bmtc2-live-2";   // must match BUILD in app.py
 
     async function checkHealth() {
         try {
@@ -2717,13 +2717,17 @@
             const hiddenAll = mainResults.flatMap(item => item.hidden || []);
             const hiddenAlt = altResults.flatMap(item => item.hidden || []);
             const direction = data.direction || null;
+            // BMTC 2.0 subscriptions are route-specific, but their socket snapshot does not
+            // include the legacy stop-order branch. Keep those fresh route vehicles visible;
+            // they are marked "direction not verified" instead of being silently discarded.
+            const routeAccurateFeed = mainResults.some(item => item.provider === "bmtc2-socket");
             const boardingPoint = live.boardingStop ? [live.boardingStop.lon, live.boardingStop.lat] : stopLngLat(state.origin);
             // A planned trip with both endpoints can be direction-checked.
             // A boarding-stop-only lookup keeps the older nearby-feed view,
             // because there is no destination against which to determine the
             // correct branch.
             const scoped = !!(live.routes && live.journeys?.length === 1 && live.boardingStop && boardingPoint);
-            const strictScoped = scoped && !!live.alightStop;
+            const strictScoped = scoped && !!live.alightStop && !routeAccurateFeed;
             const buses = [...unique.values()];
             const reportedCount = buses.filter(bus => bus.group !== "alternate").length;
             buses.forEach(bus => {
@@ -2740,7 +2744,7 @@
                 // BMTC cannot confirm the branch, keep it out of both the
                 // map and the primary list until the next refresh.
                 shownAll = buses.filter(bus => bus.relevance === "approaching" || liveBusKey(bus) === live.selectedBusId);
-            } else if (scoped) {
+            } else if (scoped && !routeAccurateFeed) {
                 shownAll = buses.filter(bus => bus.relevance === "approaching" ||
                     (bus.distance_m !== null && bus.distance_m <= 4000) || liveBusKey(bus) === live.selectedBusId);
             }
@@ -2827,7 +2831,7 @@
             // Arrival estimates now sit on each bus row. Only warn when NO checked line matched the stop.
             const boardingMatched = mainResults.some(item => item.boarding_stop);
             if (live.boardingStop) {
-                $("liveBoarding").innerHTML = boardingMatched || !mainResults.length ? ""
+                $("liveBoarding").innerHTML = boardingMatched || routeAccurateFeed || !mainResults.length ? ""
                     : `<div class="live-bus-vehicle stale">BMTC did not confirm a matching route stop within 300 m of ${escapeHtml(live.boardingStop.name)}. Any markers shown are unverified, and stop arrival estimates are hidden.</div>`;
             } else {
                 $("liveBoarding").innerHTML = live.routes
