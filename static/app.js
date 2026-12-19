@@ -126,7 +126,7 @@
         if (banner) banner.hidden = true;
     }
 
-    const APP_BUILD = "2026-12-19-bmtc2-live-6";   // must match BUILD in app.py
+    const APP_BUILD = "2026-12-19-bmtc2-live-7";   // must match BUILD in app.py
 
     async function checkHealth() {
         try {
@@ -2960,7 +2960,12 @@
                         if (live.selectedBusId !== id) marker.getPopup()?.remove?.();
                     }, 220);
                 });
-                element.addEventListener("click", () => {
+                element.addEventListener("click", (event) => {
+                    // A bus marker is a control, not a click on the underlying map.
+                    // Stop the map's focus handler and let our detail popup win over
+                    // MapLibre's built-in marker popup toggle.
+                    event.preventDefault?.();
+                    event.stopPropagation?.();
                     // Use the latest report for this bus (the marker outlives a single refresh).
                     const current = live.lastShown?.find(item => liveBusKey(item) === id) || bus;
                     chooseLiveBusJourney(current);
@@ -2977,6 +2982,9 @@
                         showBusHeading(current, {frame: false});
                         state.map.easeTo({center: [current.lon, current.lat], zoom: Math.max(state.map.getZoom(), 15), duration: 650});
                     }
+                    // MapLibre's internal marker listener may run after this listener and
+                    // toggle the popup closed; reopen it after the event queue completes.
+                    setTimeout(() => openBusPopup({id, marker}), 0);
                 });
                 element.setAttribute("aria-label", label);
                 live.markers.push({id, marker});
