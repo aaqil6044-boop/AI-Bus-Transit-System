@@ -126,7 +126,7 @@
         if (banner) banner.hidden = true;
     }
 
-    const APP_BUILD = "2026-12-19-bmtc2-live-4";   // must match BUILD in app.py
+    const APP_BUILD = "2026-12-19-bmtc2-live-5";   // must match BUILD in app.py
 
     async function checkHealth() {
         try {
@@ -2645,7 +2645,11 @@
         const approaching = bus.relevance === "approaching";
         const badge = approaching
             ? `<span class="relevance-badge ok">Heading to ${bus.group === "alternate" ? "that" : "your"} stop${Number.isFinite(bus.stops_away) ? bus.stops_away === 0 ? " · at the stop" : ` · ${bus.stops_away} stop${bus.stops_away === 1 ? "" : "s"} away` : ""}</span>`
-            : `<span class="relevance-badge warn">Direction not verified</span>`;
+            : bus.relevance === "passed"
+                ? `<span class="relevance-badge warn">Already passed your stop</span>`
+                : bus.relevance === "wrong_direction"
+                    ? `<span class="relevance-badge warn">Opposite direction</span>`
+                    : `<span class="relevance-badge warn">Direction not verified</span>`;
         const fresh = `<span class="fresh-chip ${freshness}">${freshness === "fresh" ? "FRESH" : freshness === "stale" ? "STALE" : "NO TIMESTAMP"}</span>`;
         const optionTag = bus.group === "alternate"
             ? `<span class="bus-option-tag">Alternate option${bus.job?.optionNumber ? ` ${bus.job.optionNumber}` : ""} · boards at ${escapeHtml(bus.job?.boardingStop?.name || "its start")}</span>`
@@ -2732,8 +2736,14 @@
                 if (!old || rank(bus) < rank(old) ||
                     (rank(bus) === rank(old) && (bus.age_seconds ?? Infinity) < (old.age_seconds ?? Infinity))) unique.set(key, bus);
             }));
-            const hiddenAll = mainResults.flatMap(item => item.hidden || []);
-            const hiddenAlt = altResults.flatMap(item => item.hidden || []);
+            const buses = [...unique.values()];
+            const vehicleIds = new Set(buses.map(bus => liveBusKey(bus)));
+            // BMTC 2.0 returns passed/opposite buses in `vehicles` as well as the
+            // compatibility `hidden` field. Do not duplicate those rows.
+            const hiddenAll = mainResults.flatMap(item => item.hidden || [])
+                .filter(bus => !vehicleIds.has(liveBusKey(bus)));
+            const hiddenAlt = altResults.flatMap(item => item.hidden || [])
+                .filter(bus => !vehicleIds.has(liveBusKey(bus)));
             const direction = data.direction || null;
             // BMTC 2.0 subscriptions are route-specific, but their socket snapshot does not
             // include the legacy stop-order branch. Keep those fresh route vehicles visible;
@@ -2746,11 +2756,12 @@
             // correct branch.
             const scoped = !!(live.routes && live.journeys?.length === 1 && live.boardingStop && boardingPoint);
             const strictScoped = scoped && !!live.alightStop && !routeAccurateFeed;
-            const buses = [...unique.values()];
             const reportedCount = buses.filter(bus => bus.group !== "alternate").length;
             buses.forEach(bus => {
-                // A vehicle without a relevance verdict (older server) is never assumed suitable.
-                bus.relevance = bus.relevance === "approaching" ? "approaching" : "unverified";
+                // Preserve BMTC's direction verdict. Older servers without one remain unverified.
+                const relevance = String(bus.relevance || "unverified");
+                bus.relevance = ["approaching", "passed", "wrong_direction", "unverified"].includes(relevance)
+                    ? relevance : "unverified";
                 bus.freshness = busFreshness(bus);
                 const point = bus.job?.boardingStop ? [bus.job.boardingStop.lon, bus.job.boardingStop.lat] : boardingPoint;
                 bus.distance_m = point && Number.isFinite(Number(bus.lon)) && Number.isFinite(Number(bus.lat))
@@ -2778,7 +2789,7 @@
             let shownAlt = shownAll.filter(bus => bus.group === "alternate").sort(order);
             if (scoped) {
                 const followed = shownAll.find(bus => liveBusKey(bus) === live.selectedBusId);
-                shownMain = shownMain.slice(0, 8);
+                if (!routeAccurateFeed) shownMain = shownMain.slice(0, 8);
                 shownAlt = shownAlt.slice(0, 6);
                 if (followed && !shownMain.includes(followed) && !shownAlt.includes(followed))
                     (followed.group === "alternate" ? shownAlt : shownMain).push(followed);
@@ -2788,7 +2799,8 @@
             live.markers = [];
             const retained = new Set();
             const approaching = shownMain.filter(bus => bus.relevance === "approaching");
-            const unverified = shownMain.filter(bus => bus.relevance !== "approaching");
+            const otherDirectionBuses = shownMain.filter(bus => bus.relevance !== "approaching");
+            const unverified = shownMain.filter(bus => bus.relevance === "unverified");
             const freshCount = shownMain.filter(bus => bus.freshness === "fresh").length;
             const stopName = live.boardingStop?.name || "your boarding stop";
             const hiddenPassed = hiddenAll.filter(bus => bus.relevance === "passed").length;
@@ -2805,6 +2817,8 @@
                 status = direction?.verified && approaching.length
                     ? `${plural(approaching.length, "bus")} heading to ${stopName}` +
                         (soonest ? ` · next ${soonest.bus.route.split(" ")[0]} ${soonest.minutes === 0 ? "due now" : `in ~${soonest.minutes} min`}` : "")
+                    : direction?.verified
+                        ? `${plural(shownMain.length, "bus")} on ${lineName} · none currently heading to ${stopName}`
                     : `${plural(shownMain.length, "bus")} on ${lineName} near ${stopName} · direction not verified`;
             } else if (live.routes) {
                 status = hiddenAll.length ? `No bus is heading to ${stopName} right now.`
@@ -2817,6 +2831,11 @@
             const meta = [];
             if (shownMain.length) meta.push(`${freshCount} of ${shownMain.length} live${freshCount < shownMain.length ? `, ${shownMain.length - freshCount} old or untimed` : ""}`);
             if (shownMain.length && direction?.verified && unverified.length) meta.push(`${unverified.length} direction not verified`);
+            if (routeAccurateFeed && direction?.verified) {
+                const passed = shownMain.filter(bus => bus.relevance === "passed").length;
+                const opposite = shownMain.filter(bus => bus.relevance === "wrong_direction").length;
+                if (passed || opposite) meta.push(`${passed} passed · ${opposite} opposite direction (shown with labels)`);
+            }
             if (hiddenAll.length) meta.push(`${hiddenAll.length} not shown (${hiddenPassed} already passed, ${hiddenOpposite} other direction)`);
             if (strictScoped && reportedCount > shownMain.length && !hiddenAll.length) meta.push(`${reportedCount - shownMain.length} route buses not shown because BMTC could not verify their direction`);
             else if (scoped && reportedCount > shownMain.length && !hiddenAll.length) meta.push(`${reportedCount - shownMain.length} farther than 4 km not shown`);
@@ -2863,12 +2882,17 @@
             const hiddenHtml = hiddenAll.length
                 ? `<details class="live-route-details"><summary>${hiddenAll.length} hidden: ${hiddenPassed} already passed your stop, ${hiddenOpposite} going the other way</summary><ul class="hidden-buses">${hiddenAll.map(bus => `<li><b>${escapeHtml(bus.label)}</b> · ${escapeHtml(bus.reason || "")}</li>`).join("")}</ul></details>` : "";
             const rows = list => list.map(bus => busRow(bus, shown.indexOf(bus), live)).join("");
+            const otherBusRows = routeAccurateFeed
+                ? rows(otherDirectionBuses)
+                : (!strictScoped && otherDirectionBuses.length
+                    ? `<details class="live-route-details"${approaching.length ? "" : " open"}><summary>${otherDirectionBuses.length} on this route, direction not verified</summary>${rows(otherDirectionBuses)}</details>`
+                    : "");
             const linesNote = routeNames.length > 1 && live.alightStop
                 ? `<p class="live-lines">Checking <b>${escapeHtml(routeNames[0])}</b> (planned) and ${escapeHtml(routeNames.slice(1).join(", "))}: all stop at ${escapeHtml(stopName)} and then at ${escapeHtml(live.alightStop.name)}.</p>` : "";
             const altHtml = altJobs.length
                 ? `<details class="live-route-details live-alternates"${shownMain.length ? "" : " open"}><summary>Alternate options: ${shownAlt.length ? `${shownAlt.length} bus${shownAlt.length === 1 ? "" : "es"}` : "no buses reported"}</summary>${shownAlt.length ? rows(shownAlt) : `<div class="live-bus-vehicle">BMTC reports no bus close to or heading for the other options' boarding stops (${escapeHtml(altJobs.map(job => `${job.name} at ${job.boardingStop?.name || "start"}`).join(" · "))}).</div>`}</details>` : "";
             $("liveBusList").innerHTML = linesNote + (shownMain.length
-                ? `${note}${rows(approaching)}${!strictScoped && unverified.length ? `<details class="live-route-details"${approaching.length ? "" : " open"}><summary>${unverified.length} on this route, direction not verified</summary>${rows(unverified)}</details>` : ""}${hiddenHtml}${altHtml}`
+                ? `${note}${rows(approaching)}${otherBusRows}${hiddenHtml}${altHtml}`
                 : `${note}<div class="live-bus-vehicle">${hiddenAll.length ? "BMTC publishes buses on this route, but none are heading toward your boarding stop right now." : "No bus marker can be shown until BMTC publishes a vehicle position."} The planned route is still on the map, and journey guidance can be started below.</div>${hiddenHtml}${altHtml}`);
             // Buses reported at the same spot (common at depots and terminals) are fanned out a little
             // so every marker can be seen and tapped; the position itself is not changed.
@@ -2888,9 +2912,12 @@
                 const stale = bus.freshness !== "fresh";
                 const unverifiedBus = bus.relevance !== "approaching";
                 const state_ = stale ? "Last known position" : "Live bus";
-                const content = `<div class="bus-popup-content"><span class="bus-popup-status">${bus.group === "alternate" ? `Alternate option ${bus.job?.optionNumber || ""} · ` : ""}${unverifiedBus ? "Direction not verified · " : "Heading to the boarding stop · "}${state_}</span><strong>${escapeHtml(bus.route)}</strong><b>${escapeHtml(bus.label)}</b><p>${escapeHtml(String(bus.direction || "").toUpperCase())} direction${bus.next_stop ? `<br>Next: ${escapeHtml(bus.next_stop)}` : ""}${busBearing(bus) !== null ? `<br>Heading ${compassWord(busBearing(bus))}` : ""}${bus.heading?.towards ? `<br>Towards: ${escapeHtml(bus.heading.towards)}` : ""}</p><small>${bus.age_seconds == null ? "Update time unavailable" : `Updated ${Math.round(bus.age_seconds)} seconds ago`}</small></div>`;
+                const relevanceLabel = bus.relevance === "passed" ? "Already passed your stop"
+                    : bus.relevance === "wrong_direction" ? "Opposite direction"
+                    : unverifiedBus ? "Direction not verified" : "Heading to the boarding stop";
+                const content = `<div class="bus-popup-content"><span class="bus-popup-status">${bus.group === "alternate" ? `Alternate option ${bus.job?.optionNumber || ""} · ` : ""}${relevanceLabel} · ${state_}</span><strong>${escapeHtml(bus.route)}</strong><b>${escapeHtml(bus.label)}</b><p>${escapeHtml(String(bus.direction || "").toUpperCase())} direction${bus.next_stop ? `<br>Next: ${escapeHtml(bus.next_stop)}` : ""}${busBearing(bus) !== null ? `<br>Heading ${compassWord(busBearing(bus))}` : ""}${bus.heading?.towards ? `<br>Towards: ${escapeHtml(bus.heading.towards)}` : ""}</p><small>${bus.age_seconds == null ? "Update time unavailable" : `Updated ${Math.round(bus.age_seconds)} seconds ago`}</small></div>`;
                 const bearingNow = busBearing(bus);
-                const label = `${bus.group === "alternate" ? "alternate option, " : ""}${bus.route}, bus ${bus.label}, ${bearingNow !== null ? `heading ${compassWord(bearingNow)}, ` : ""}${stale ? "last known position" : "live"}, ${unverifiedBus ? "direction not verified" : "heading to your stop"}`;
+                const label = `${bus.group === "alternate" ? "alternate option, " : ""}${bus.route}, bus ${bus.label}, ${bearingNow !== null ? `heading ${compassWord(bearingNow)}, ` : ""}${stale ? "last known position" : "live"}, ${relevanceLabel.toLowerCase()}`;
                 const previous = previousMarkers.get(id);
                 const reportedAt = Number.isFinite(Number(bus.age_seconds)) ? Date.now() - Number(bus.age_seconds) * 1000 : NaN;
                 if (previous) {
