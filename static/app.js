@@ -2652,7 +2652,11 @@
         $("liveBusMeta").textContent = "Refreshing…";
         const controller = new AbortController();
         live.controller = controller;
-        const timeout = setTimeout(() => controller.abort(), live.routes ? 45000 : 12000);
+        // BMTC's live endpoint can take 8–12 s during busy periods. The
+        // backend retries a stale route id with a working variant, so allow a
+        // single-route check enough time to complete instead of aborting it at
+        // the old 12-second limit.
+        const timeout = setTimeout(() => controller.abort(), live.routes ? 45000 : 30000);
         try {
             const routeNames = live.routes || [live.route];
             const mainJobs = routeNames.map((name, index) => ({name, group: "selected", sameStretch: index > 0,

@@ -37,6 +37,7 @@ API_ROOT = os.environ.get(
 IST = timezone(timedelta(hours=5, minutes=30))
 BOUNDS = (12.65, 13.45, 77.20, 78.00)
 FRESH_SECONDS = 120
+DEFAULT_REQUEST_TIMEOUT = 12
 BOARD_MATCH_M = 300      # planned boarding stop must be this close to a BMTC stop
 ALIGHT_MATCH_M = 450     # alighting stop is only used to confirm the direction of travel
 AMBIGUOUS_M = 80         # two branches this similar (loop routes) cannot be told apart
@@ -49,6 +50,14 @@ class BMTCUnavailable(RuntimeError):
     def __init__(self, message: str, status: int | None = None):
         super().__init__(message)
         self.status = status
+
+
+def _request_timeout() -> float:
+    """BMTC can take several seconds to answer during busy periods."""
+    try:
+        return max(8.0, min(float(os.environ.get("BMTC_TIMEOUT", DEFAULT_REQUEST_TIMEOUT)), 30.0))
+    except (TypeError, ValueError):
+        return float(DEFAULT_REQUEST_TIMEOUT)
 
 
 def _post(endpoint: str, payload: dict) -> dict:
@@ -64,7 +73,7 @@ def _post(endpoint: str, payload: dict) -> dict:
         }, method="POST",
     )
     try:
-        with health.timed("bmtc"), build_opener(ProxyHandler({})).open(request, timeout=7) as response:
+        with health.timed("bmtc"), build_opener(ProxyHandler({})).open(request, timeout=_request_timeout()) as response:
             result = json.load(response)
     except HTTPError as error:
         if error.code in (401, 403):
@@ -101,6 +110,13 @@ def _route_matches(requested: str, candidate: dict) -> bool:
     value = str(candidate.get("routeno") or candidate.get("routeNo") or "")
     normalize = lambda text: re.sub(r"[^a-z0-9]", "", text.casefold())
     return normalize(value) == normalize(requested)
+
+
+def _route_variant_matches(base: str, candidate: dict) -> bool:
+    """Match BMTC's direction-specific labels, e.g. ``328-H ATB-CDH``."""
+    value = str(candidate.get("routeno") or candidate.get("routeNo") or "").strip().casefold()
+    wanted = str(base or "").strip().casefold()
+    return bool(wanted and value.startswith(wanted + " "))
 
 
 def _search_term(route_number: str) -> str:
@@ -436,13 +452,20 @@ def live_route(route_number: str, stop_lat: float | None = None,
     lookup = _post("SearchRoute_v2", {"routetext": _search_term(route_number)})
     candidates = lookup.get("data", [])
     candidates = [r for r in candidates if isinstance(r, dict) and
-                  (_route_matches(_search_term(route_number), r) or _route_matches(route_number, r))]
+                  (_route_matches(_search_term(route_number), r)
+                   or _route_matches(route_number, r)
+                   or _route_variant_matches(_search_term(route_number), r))]
     exact_variant = [r for r in candidates if _route_matches(route_number, r)]
     if exact_variant:
-        candidates = exact_variant
+        # Prefer the exact public route, but retain the route's BMTC variants
+        # as a recovery path. BMTC occasionally returns 404/timeout for the
+        # base route id while a direction-specific variant is still live.
+        exact_variant.sort(key=lambda r: str(r.get("routeno", "")).casefold())
+        candidates = exact_variant + [r for r in candidates if r not in exact_variant]
     else:
         candidates = [r for r in candidates if _route_matches(_search_term(route_number), r)]
-    candidates.sort(key=lambda r: str(r.get("routeno", "")).casefold())
+    if not exact_variant:
+        candidates.sort(key=lambda r: str(r.get("routeno", "")).casefold())
     if not candidates:
         return _save_route(cache_key, {
             "available": True, "route": route_number, "vehicles": [], "hidden": [],
@@ -463,8 +486,32 @@ def live_route(route_number: str, stop_lat: float | None = None,
             "routeid": int(route_id), "servicetypeid": 0,
         })
 
-    with ThreadPoolExecutor(max_workers=min(2, len(route_ids))) as executor:
-        details_by_route = list(executor.map(fetch_details, route_ids))
+    def optional_details(route_id: int) -> tuple[tuple[int, dict] | None, BMTCUnavailable | None]:
+        try:
+            return fetch_details(route_id), None
+        except BMTCUnavailable as error:
+            return None, error
+
+    if exact_variant:
+        # Do not pay for variant calls when the exact id works. If BMTC's exact
+        # id is stale, try the first matching variant instead of failing the
+        # entire Live check.
+        primary, primary_error = optional_details(route_ids[0])
+        if primary:
+            details_by_route = [primary]
+        else:
+            fallback_ids = route_ids[1:2]
+            with ThreadPoolExecutor(max_workers=len(fallback_ids) or 1) as executor:
+                fallbacks = list(executor.map(optional_details, fallback_ids))
+            details_by_route = [result for result, _error in fallbacks if result]
+            if not details_by_route:
+                raise primary_error
+    else:
+        with ThreadPoolExecutor(max_workers=min(2, len(route_ids))) as executor:
+            outcomes = list(executor.map(optional_details, route_ids))
+        details_by_route = [result for result, _error in outcomes if result]
+        if not details_by_route:
+            raise next((error for _result, error in outcomes if error), BMTCUnavailable("BMTC live service could not be reached."))
     reliability.record_in_background(route_number, details_by_route)
     branches = _parse_branches(details_by_route)
     board = (float(stop_lat), float(stop_lon)) if stop_lat is not None else None
