@@ -1,0 +1,610 @@
+# Complete commit history
+
+This file is a generated snapshot of every commit reachable from the repository's local and remote Git refs when it was created. It includes merge parents, refs, authors, dates, commit messages, and changed-file summaries. The newest entry is first.
+
+Generated with: git log --all --date-order --pretty=fuller --shortstat
+
+commit d79d785f0a5c3789af0961a89792dd3e456622b3
+Refs: origin/main, origin/HEAD
+Merge parents: c5d6b1e51d5c13cb5f3e83d71b96b7940b314f85 ce82d5b1d9127a63b7f4b459b79f2bf5600f6cf7
+Author: K A MUHAMMAD AAQIL <aaqil6044@gmail.com>
+Author date: 2026-12-18T21:57:15+05:30
+Committer: GitHub <noreply@github.com>
+Commit date: 2026-12-18T21:57:15+05:30
+Subject: Merge pull request #13 from aaqil6044-boop/codex/zoom-aware-stops
+
+Add zoom-aware bus stop overlay
+
+commit ce82d5b1d9127a63b7f4b459b79f2bf5600f6cf7
+Refs: HEAD -> codex/live-feed-faster, origin/codex/zoom-aware-stops
+Merge parents: 298d1e199ed556b00b1e2edef4592de1e5297f55
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-12-18T21:54:21+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-12-18T21:54:21+05:30
+Subject: Add zoom-aware bus stop overlay
+
+
+
+ 5 files changed, 172 insertions(+), 2 deletions(-)
+
+commit c5d6b1e51d5c13cb5f3e83d71b96b7940b314f85
+Refs: 
+Merge parents: 87d4fcc04d913171c1d5f16009965d33987322b1 298d1e199ed556b00b1e2edef4592de1e5297f55
+Author: K A MUHAMMAD AAQIL <aaqil6044@gmail.com>
+Author date: 2026-12-18T20:11:43+05:30
+Committer: GitHub <noreply@github.com>
+Commit date: 2026-12-18T20:11:43+05:30
+Subject: Merge pull request #12 from aaqil6044-boop/codex/live-feed-strict-filter
+
+Codex/live feed strict filter
+
+commit 298d1e199ed556b00b1e2edef4592de1e5297f55
+Refs: origin/codex/live-feed-strict-filter, origin/codex/live-feed-stop-matching
+Merge parents: e0745c6fff4b5e555e6296b50f3118a0370ef848
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-12-18T19:55:36+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-12-18T19:55:36+05:30
+Subject: Keep nearby feed behavior without weakening planned-trip filtering
+
+
+
+ 1 file changed, 15 insertions(+), 9 deletions(-)
+
+commit e0745c6fff4b5e555e6296b50f3118a0370ef848
+Refs: 
+Merge parents: 6cc60038180e1d4e3fbe476b331c88eb5d7e4f14
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-12-18T19:54:10+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-12-18T19:54:10+05:30
+Subject: Hide unverified buses from planned trip maps
+
+
+
+ 2 files changed, 16 insertions(+), 10 deletions(-)
+
+commit 87d4fcc04d913171c1d5f16009965d33987322b1
+Refs: 
+Merge parents: 7ac47b7d877118f3c263cd54ab692d328763108f 6cc60038180e1d4e3fbe476b331c88eb5d7e4f14
+Author: K A MUHAMMAD AAQIL <aaqil6044@gmail.com>
+Author date: 2026-12-18T19:50:03+05:30
+Committer: GitHub <noreply@github.com>
+Commit date: 2026-12-18T19:50:03+05:30
+Subject: Merge pull request #11 from aaqil6044-boop/codex/live-feed-stop-matching
+
+Codex/live feed stop matching
+
+commit 6cc60038180e1d4e3fbe476b331c88eb5d7e4f14
+Refs: 
+Merge parents: 811c7866922127dca8079ddda493891ff2aec45d
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-12-18T19:48:06+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-12-18T19:48:06+05:30
+Subject: Refresh cached live tracking script
+
+
+
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 811c7866922127dca8079ddda493891ff2aec45d
+Refs: 
+Merge parents: 5f4f9b27749211c12daab2b9cb5619b58677d015
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-12-18T19:47:37+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-12-18T19:47:37+05:30
+Subject: Match live buses to planner stop names
+
+
+
+ 4 files changed, 75 insertions(+), 8 deletions(-)
+
+commit 7ac47b7d877118f3c263cd54ab692d328763108f
+Refs: 
+Merge parents: 662bcfb4149fe5ffd03ca4b7acd5740caff86801 5f4f9b27749211c12daab2b9cb5619b58677d015
+Author: K A MUHAMMAD AAQIL <aaqil6044@gmail.com>
+Author date: 2026-12-17T18:21:29+05:30
+Committer: GitHub <noreply@github.com>
+Commit date: 2026-12-17T18:21:29+05:30
+Subject: Merge pull request #10 from aaqil6044-boop/codex/map-focus-navigation
+
+Let users navigate map while journey controls are open
+
+commit 5f4f9b27749211c12daab2b9cb5619b58677d015
+Refs: origin/codex/map-focus-navigation
+Merge parents: 1244892826bb07e21731f8196b5c8a408222bee0
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-12-17T18:06:29+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-12-17T18:06:29+05:30
+Subject: Let users navigate map while journey controls are open
+
+
+
+ 3 files changed, 36 insertions(+), 4 deletions(-)
+
+commit 662bcfb4149fe5ffd03ca4b7acd5740caff86801
+Refs: 
+Merge parents: c7e8bca055823f2585c5e4e68852d00352ccbf5a 1244892826bb07e21731f8196b5c8a408222bee0
+Author: K A MUHAMMAD AAQIL <aaqil6044@gmail.com>
+Author date: 2026-12-17T17:46:07+05:30
+Committer: GitHub <noreply@github.com>
+Commit date: 2026-12-17T17:46:07+05:30
+Subject: Merge pull request #9 from aaqil6044-boop/codex/phone-polish
+
+Polish phone navigation and touch layout
+
+commit 1244892826bb07e21731f8196b5c8a408222bee0
+Refs: origin/codex/phone-polish
+Merge parents: 8bca422ec5168181082598542671a57dce2b87b9
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-12-17T17:43:59+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-12-17T17:43:59+05:30
+Subject: Polish phone navigation and touch layout
+
+
+
+ 3 files changed, 52 insertions(+), 12 deletions(-)
+
+commit c7e8bca055823f2585c5e4e68852d00352ccbf5a
+Refs: 
+Merge parents: 191032173705ea6fb0aa8b4317b179d2e945b560 8bca422ec5168181082598542671a57dce2b87b9
+Author: K A MUHAMMAD AAQIL <aaqil6044@gmail.com>
+Author date: 2026-12-17T17:32:41+05:30
+Committer: GitHub <noreply@github.com>
+Commit date: 2026-12-17T17:32:41+05:30
+Subject: Merge pull request #8 from aaqil6044-boop/codex/layout-stability
+
+Stabilize desktop and mobile panel layouts
+
+commit 8bca422ec5168181082598542671a57dce2b87b9
+Refs: origin/codex/layout-stability
+Merge parents: 0c9c6d48ebc2f71a335d91e1998a31abdafe2425
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-12-17T17:17:29+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-12-17T17:17:29+05:30
+Subject: Stabilize desktop and mobile panel layouts
+
+
+
+ 2 files changed, 46 insertions(+), 3 deletions(-)
+
+commit 191032173705ea6fb0aa8b4317b179d2e945b560
+Refs: 
+Merge parents: ef8c5cf75bb849c4382924744acc911da6f2a54b 0c9c6d48ebc2f71a335d91e1998a31abdafe2425
+Author: K A MUHAMMAD AAQIL <aaqil6044@gmail.com>
+Author date: 2026-12-17T16:28:09+05:30
+Committer: GitHub <noreply@github.com>
+Commit date: 2026-12-17T16:28:09+05:30
+Subject: Merge pull request #7 from aaqil6044-boop/codex/live-feed-fasterao
+
+Fetch BMTC route variants in parallel
+
+commit 0c9c6d48ebc2f71a335d91e1998a31abdafe2425
+Refs: origin/codex/live-feed-faster
+Merge parents: 87f5c23bf0b1967265210094429db3e5d9e20d3b
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-12-17T16:23:17+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-12-17T16:23:17+05:30
+Subject: Fetch BMTC route variants in parallel
+
+
+
+ 1 file changed, 12 insertions(+), 2 deletions(-)
+
+commit ef8c5cf75bb849c4382924744acc911da6f2a54b
+Refs: 
+Merge parents: f276c18a0a34e70edf8aade60153102ee6d0656c 87f5c23bf0b1967265210094429db3e5d9e20d3b
+Author: K A MUHAMMAD AAQIL <aaqil6044@gmail.com>
+Author date: 2026-12-16T17:59:58+05:30
+Committer: GitHub <noreply@github.com>
+Commit date: 2026-12-16T17:59:58+05:30
+Subject: Merge pull request #6 from aaqil6044-boop/codex/gemini-cache-bust
+
+Refresh cached frontend after Gemini speed fix
+
+commit 87f5c23bf0b1967265210094429db3e5d9e20d3b
+Refs: origin/codex/gemini-cache-bust, codex/gemini-cache-bust
+Merge parents: f276c18a0a34e70edf8aade60153102ee6d0656c
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-12-16T17:59:06+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-12-16T17:59:06+05:30
+Subject: Refresh cached frontend after Gemini speed fix
+
+
+
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+commit f276c18a0a34e70edf8aade60153102ee6d0656c
+Refs: 
+Merge parents: c64a26f755410867fc0144fccae76eb04aaf0fb3 245495511c51e74f9b04ff0713fed8810c92f664
+Author: K A MUHAMMAD AAQIL <aaqil6044@gmail.com>
+Author date: 2026-12-16T17:57:15+05:30
+Committer: GitHub <noreply@github.com>
+Commit date: 2026-12-16T17:57:15+05:30
+Subject: Merge pull request #5 from aaqil6044-boop/codex/gemini-fast-response
+
+Speed up Gemini assistant responses
+
+commit 245495511c51e74f9b04ff0713fed8810c92f664
+Refs: origin/codex/gemini-fast-response, codex/gemini-fast-response
+Merge parents: c64a26f755410867fc0144fccae76eb04aaf0fb3
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-12-16T17:55:41+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-12-16T17:55:41+05:30
+Subject: Speed up Gemini assistant responses
+
+
+
+ 4 files changed, 20 insertions(+), 15 deletions(-)
+
+commit c64a26f755410867fc0144fccae76eb04aaf0fb3
+Refs: 
+Merge parents: 384ce9b3cfa843495fafde09ecdf3a85647d4cdc 34301accaf9f84d7a3eef9f0c4d36fafb6e1ef3c
+Author: K A MUHAMMAD AAQIL <aaqil6044@gmail.com>
+Author date: 2026-12-16T17:35:40+05:30
+Committer: GitHub <noreply@github.com>
+Commit date: 2026-12-16T17:35:40+05:30
+Subject: Merge pull request #1 from aaqil6044-boop/codex/ready-probe
+
+Add Azure readiness probe
+
+commit 384ce9b3cfa843495fafde09ecdf3a85647d4cdc
+Refs: 
+Merge parents: 39ba084e5654d0c6ca91c31e58dd1df278dabadf e5164d1d74f909ea19dad0cc0b0f37d3ee2f7298
+Author: K A MUHAMMAD AAQIL <aaqil6044@gmail.com>
+Author date: 2026-12-16T17:35:26+05:30
+Committer: GitHub <noreply@github.com>
+Commit date: 2026-12-16T17:35:26+05:30
+Subject: Merge pull request #2 from aaqil6044-boop/codex/performance-headers
+
+Expose API response timing headers
+
+commit 39ba084e5654d0c6ca91c31e58dd1df278dabadf
+Refs: 
+Merge parents: b717323c5c147ddc2d03f71a3b25e0ce10c0dba7 89757ef5b703a95a621c4a6e0dce68173f532520
+Author: K A MUHAMMAD AAQIL <aaqil6044@gmail.com>
+Author date: 2026-12-16T17:35:00+05:30
+Committer: GitHub <noreply@github.com>
+Commit date: 2026-12-16T17:35:00+05:30
+Subject: Merge pull request #3 from aaqil6044-boop/codex/mobile-layout
+
+Improve mobile layout across phone viewports
+
+commit b717323c5c147ddc2d03f71a3b25e0ce10c0dba7
+Refs: 
+Merge parents: 1d71f22f759f1a6f442552aa386ba1784829612f 505ff135616e44d4b96a15c48b6c170a4780a026
+Author: K A MUHAMMAD AAQIL <aaqil6044@gmail.com>
+Author date: 2026-12-16T17:34:39+05:30
+Committer: GitHub <noreply@github.com>
+Commit date: 2026-12-16T17:34:39+05:30
+Subject: Merge pull request #4 from aaqil6044-boop/codex/connection-status
+
+Show live connection status in the app
+
+commit 505ff135616e44d4b96a15c48b6c170a4780a026
+Refs: origin/codex/connection-status, codex/connection-status
+Merge parents: 1d71f22f759f1a6f442552aa386ba1784829612f
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-12-16T17:18:15+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-12-16T17:18:15+05:30
+Subject: Show live connection status in the app
+
+
+
+ 3 files changed, 52 insertions(+)
+
+commit 89757ef5b703a95a621c4a6e0dce68173f532520
+Refs: origin/codex/mobile-layout, codex/mobile-layout
+Merge parents: 1d71f22f759f1a6f442552aa386ba1784829612f
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-12-16T17:15:36+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-12-16T17:15:36+05:30
+Subject: Improve mobile layout across phone viewports
+
+
+
+ 1 file changed, 121 insertions(+)
+
+commit e5164d1d74f909ea19dad0cc0b0f37d3ee2f7298
+Refs: origin/codex/performance-headers, codex/performance-headers
+Merge parents: 1d71f22f759f1a6f442552aa386ba1784829612f
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-12-16T17:00:52+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-12-16T17:00:52+05:30
+Subject: Expose API response timing headers
+
+
+
+ 3 files changed, 12 insertions(+), 1 deletion(-)
+
+commit 34301accaf9f84d7a3eef9f0c4d36fafb6e1ef3c
+Refs: origin/codex/ready-probe, codex/ready-probe
+Merge parents: 1d71f22f759f1a6f442552aa386ba1784829612f
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-12-16T16:59:31+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-12-16T16:59:31+05:30
+Subject: Add Azure readiness probe
+
+
+
+ 3 files changed, 29 insertions(+)
+
+commit 91efd6d2bacd8ba96431c9ec90eca00070c1874e
+Refs: codex/docs-review
+Merge parents: 1d71f22f759f1a6f442552aa386ba1784829612f
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-12-16T15:13:56+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-12-16T15:13:56+05:30
+Subject: Add pull request review checklist
+
+
+
+ 1 file changed, 27 insertions(+)
+
+commit 1d71f22f759f1a6f442552aa386ba1784829612f
+Refs: codex/live-recovery
+Merge parents: d2714dbbb0be04bf4ffdd88c3f00a1fab4f8bfc0
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-12-16T15:01:19+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-12-16T15:01:19+05:30
+Subject: Document system evaluation and presentation evidence
+
+
+
+ 5 files changed, 150 insertions(+)
+
+commit d2714dbbb0be04bf4ffdd88c3f00a1fab4f8bfc0
+Refs: origin/gemini-fallback-fix
+Merge parents: 7ca6bd61e5f2a5c230f32d6ce8f1ab2f0c5bbb2e
+Author: Claude <noreply@anthropic.com>
+Author date: 2026-11-12T18:37:50Z
+Committer: Claude <noreply@anthropic.com>
+Commit date: 2026-11-12T19:08:15Z
+Subject: Ask Gemini when the quick parser misreads places
+
+A time or preference alone no longer counts as understanding a message
+that names places; if the built-in reader still cannot find a place,
+the message is passed to Gemini once.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HwBqUFeA3baXh8PpHURAFe
+
+
+ 2 files changed, 44 insertions(+), 3 deletions(-)
+
+commit 7ca6bd61e5f2a5c230f32d6ce8f1ab2f0c5bbb2e
+Refs: 
+Merge parents: ac40daa9337fe5f88c64956a35485ddbcd31b173
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-11-13T00:06:16+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-11-13T00:06:16+05:30
+Subject: Show next morning routes after service hours
+
+
+
+ 5 files changed, 52 insertions(+), 5 deletions(-)
+
+commit ac40daa9337fe5f88c64956a35485ddbcd31b173
+Refs: 
+Merge parents: ed8ebfa5dadd98160913c61b188b82d7e7d7731d
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-11-11T16:19:47+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-11-11T16:19:47+05:30
+Subject: Avoid false BMTC outage warnings
+
+
+
+ 2 files changed, 23 insertions(+), 3 deletions(-)
+
+commit ed8ebfa5dadd98160913c61b188b82d7e7d7731d
+Refs: 
+Merge parents: 354bea088f0ef853ed88be43f1909b8742fc3773
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-11-11T14:24:00+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-11-11T14:24:00+05:30
+Subject: Add commuter tools, Kannada support, and service monitoring
+
+
+
+ 32 files changed, 6124 insertions(+), 131 deletions(-)
+
+commit 354bea088f0ef853ed88be43f1909b8742fc3773
+Refs: 
+Merge parents: 177198b9abd54eb68c1137878a8977b1780c3d81
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-11-01T20:01:08+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-11-01T20:01:08+05:30
+Subject: Add journey confidence and safer connection routing
+
+
+
+ 13 files changed, 238 insertions(+), 14 deletions(-)
+
+commit 177198b9abd54eb68c1137878a8977b1780c3d81
+Refs: 
+Merge parents: f3a55d401f2eef05bd62065cf0e5e58cdbc1a318
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-10-27T12:04:22+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-10-27T12:04:22+05:30
+Subject: Add everyday journey features and PWA support
+
+
+
+ 22 files changed, 1949 insertions(+), 91 deletions(-)
+
+commit f3a55d401f2eef05bd62065cf0e5e58cdbc1a318
+Refs: 
+Merge parents: 824b67a33c0efb25b79597fa8c1de5d0a72bf156
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-10-27T10:25:17+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-10-27T10:25:17+05:30
+Subject: Improve place search and journey panel UI
+
+
+
+ 14 files changed, 673 insertions(+), 112 deletions(-)
+
+commit 824b67a33c0efb25b79597fa8c1de5d0a72bf156
+Refs: 
+Merge parents: 1c15a118063e8aa16f86d74786c1c8ff74028b2c
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-10-26T21:34:41+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-10-26T21:34:41+05:30
+Subject: Improve Gemini networking and typo-tolerant routing
+
+
+
+ 6 files changed, 422 insertions(+), 53 deletions(-)
+
+commit 1c15a118063e8aa16f86d74786c1c8ff74028b2c
+Refs: 
+Merge parents: 1c10c7272555c2da16c1d0e8af24943c788f5f9d
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-10-26T20:48:26+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-10-26T20:48:26+05:30
+Subject: Fix duplicated destination prepositions
+
+
+
+ 2 files changed, 3 insertions(+), 2 deletions(-)
+
+commit 1c10c7272555c2da16c1d0e8af24943c788f5f9d
+Refs: 
+Merge parents: 3d0c59ec0e4f5f357d8f1a3b00d23bfba3426156
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-10-26T20:39:12+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-10-26T20:39:12+05:30
+Subject: Make Gemini assistant resilient to overloads
+
+
+
+ 6 files changed, 75 insertions(+), 22 deletions(-)
+
+commit 3d0c59ec0e4f5f357d8f1a3b00d23bfba3426156
+Refs: 
+Merge parents: def9259f8efe7c9c52687728aa384eca76bd9f8a
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-10-26T20:24:35+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-10-26T20:24:35+05:30
+Subject: Improve journey dock and response speed
+
+
+
+ 14 files changed, 308 insertions(+), 16 deletions(-)
+
+commit def9259f8efe7c9c52687728aa384eca76bd9f8a
+Refs: origin/feature/your-work
+Merge parents: 2c8d1eebaf5f62544c38e896e6ba10a321b8adca
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-10-25T21:23:59+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-10-25T21:23:59+05:30
+Subject: Make Azure health verification retry startup
+
+
+
+ 1 file changed, 18 insertions(+), 3 deletions(-)
+
+commit 2c8d1eebaf5f62544c38e896e6ba10a321b8adca
+Refs: 
+Merge parents: 1fbbc82d61e59187ce1e403ccf8cb1f2c5df8272
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-10-25T21:18:14+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-10-25T21:18:14+05:30
+Subject: Add Azure VM deployment package
+
+
+
+ 9 files changed, 231 insertions(+), 18 deletions(-)
+
+commit 1fbbc82d61e59187ce1e403ccf8cb1f2c5df8272
+Refs: 
+Merge parents: e2a644b4c5ef92eb056ed700880d0f35624cd02f
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-10-25T20:58:24+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-10-25T20:58:24+05:30
+Subject: Improve live journey guidance and tracking
+
+
+
+ 15 files changed, 1494 insertions(+), 30 deletions(-)
+
+commit e2a644b4c5ef92eb056ed700880d0f35624cd02f
+Refs: 
+Merge parents: 45b9ec2adf144673455768d7555ff4528a31cef7
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-10-25T18:30:37+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-10-25T18:30:37+05:30
+Subject: Add comprehensive project README
+
+
+
+ 1 file changed, 197 insertions(+)
+
+commit 45b9ec2adf144673455768d7555ff4528a31cef7
+Refs: 
+Merge parents: 95bd53f155cf6f440c9512aa4fbdc83589c62ec9
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-10-25T18:24:51+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-10-25T18:24:51+05:30
+Subject: Improve Gemini request compatibility and diagnostics
+
+
+
+ 2 files changed, 91 insertions(+), 10 deletions(-)
+
+commit 95bd53f155cf6f440c9512aa4fbdc83589c62ec9
+Refs: 
+Merge parents: 
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-10-16T19:31:41+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-10-25T18:13:25+05:30
+Subject: Initial Bengaluru Transit Assistant with Gemini integration
+
+
+
+ 45 files changed, 15474 insertions(+)
+
+commit 7c0d49781db017e7fae9f97964f9359e1333bfde
+Refs: main
+Merge parents: 
+Author: Aaqil <aaqil6044@gmail.com>
+Author date: 2026-10-25T17:47:21+05:30
+Committer: Aaqil <aaqil6044@gmail.com>
+Commit date: 2026-10-25T17:47:21+05:30
+Subject: Initial Bengaluru Transit Assistant
+
+
+
+ 35 files changed, 11396 insertions(+)
+
