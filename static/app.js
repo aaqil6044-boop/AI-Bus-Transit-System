@@ -19,7 +19,7 @@
         chatBusy: false,
         chatHistory: [],
         userMarker: null,
-        liveBus: { route: "", key: "", timer: null, markers: [], session: 0 },
+        liveBus: { route: "", key: "", timer: null, markers: [], session: 0, selectedBusId: null },
         stopOverlay: { controller: null, timer: null, request: 0 },
         originTimer: null,
         destinationTimer: null,
@@ -126,7 +126,7 @@
         if (banner) banner.hidden = true;
     }
 
-    const APP_BUILD = "2026-12-19-bmtc2-live-3";   // must match BUILD in app.py
+    const APP_BUILD = "2026-12-19-bmtc2-live-4";   // must match BUILD in app.py
 
     async function checkHealth() {
         try {
@@ -2336,6 +2336,24 @@
         clearBusHeading();
     }
 
+    // Keep bus details tied to the marker itself.  The old click path opened the full
+    // heading view, which fitted the entire route and made it look like the bus had
+    // zoomed away.  A marker click should open the bus details at the bus first.
+    function openBusPopup(entry) {
+        if (!entry?.marker) return;
+        state.liveBus.markers.forEach(other => {
+            if (other !== entry) other.marker.getPopup?.()?.remove?.();
+        });
+        const popup = entry.marker.getPopup?.();
+        if (!popup) return;
+        if (typeof popup.isOpen === "function" && popup.isOpen()) return;
+        if (typeof entry.marker.togglePopup === "function") entry.marker.togglePopup();
+        else if (typeof popup.setLngLat === "function" && typeof popup.addTo === "function") {
+            const point = entry.marker.getLngLat?.();
+            if (point) popup.setLngLat(point).addTo(state.map);
+        }
+    }
+
     // ---- "Where is this bus heading?": a light dashed line through the next stops on its own run.
     // Stops come from BMTC's stop order for that run; the line joins stops, it is not the road path.
     const HEADING_SOURCE = "bus-heading";
@@ -2903,6 +2921,18 @@
                 setMarkerDirection(element, busBearing(bus));
                 const marker = new maplibregl.Marker({element, anchor: "center", offset})
                     .setLngLat([bus.lon, bus.lat]).setPopup(popup).addTo(state.map);
+                let hoverCloseTimer = null;
+                element.addEventListener("mouseenter", () => {
+                    clearTimeout(hoverCloseTimer);
+                    openBusPopup({id, marker});
+                    marker.getElement()?.setAttribute("aria-label", `${label}. Details shown.`);
+                });
+                element.addEventListener("mouseleave", () => {
+                    clearTimeout(hoverCloseTimer);
+                    hoverCloseTimer = setTimeout(() => {
+                        if (live.selectedBusId !== id) marker.getPopup()?.remove?.();
+                    }, 220);
+                });
                 element.addEventListener("click", () => {
                     // Use the latest report for this bus (the marker outlives a single refresh).
                     const current = live.lastShown?.find(item => liveBusKey(item) === id) || bus;
@@ -2910,13 +2940,14 @@
                     live.selectedBusId = !stale ? id : null;
                     $("liveBusFollow").hidden = stale;
                     if (!stale) $("liveBusFollow").textContent = `Stop following ${current.label}`;
+                    openBusPopup({id, marker});
                     if (live.headingBusId === id) {
                         clearBusHeading();   // second click hides the line again
                         state.map.easeTo({center: [current.lon, current.lat], zoom: Math.max(state.map.getZoom(), 15), duration: 650});
-                    } else if (showBusHeading(current)) {
-                        // The popup would sit on top of the line; the end tag and the panel row carry the details.
-                        setTimeout(() => marker.getPopup()?.remove(), 0);
                     } else {
+                        // Draw the directional line without fitting the whole route.  The camera
+                        // stays on the selected bus so its details remain readable.
+                        showBusHeading(current, {frame: false});
                         state.map.easeTo({center: [current.lon, current.lat], zoom: Math.max(state.map.getZoom(), 15), duration: 650});
                     }
                 });
@@ -2943,10 +2974,11 @@
                 if (fresh) $("liveBusFollow").textContent = `Stop following ${bus.label}`;
                 $("liveBusList").querySelectorAll("[data-bus-index]").forEach(row => row.classList.toggle("following", row === button && fresh));
                 live.markers.forEach(item => item.marker.getPopup().remove());
-                if (!showBusHeading(bus)) {
+                openBusPopup(entry);
+                if (!showBusHeading(bus, {frame: false})) {
                     state.map.easeTo({center: [bus.lon, bus.lat], zoom: Math.max(state.map.getZoom(), 15), duration: 650});
-                    entry.marker.togglePopup();
                 }
+                else state.map.easeTo({center: [bus.lon, bus.lat], zoom: Math.max(state.map.getZoom(), 15), duration: 650});
             }));
             if (!live.framed && !live.selectedBusId && shownMain.length) {
                 // First answer for this check: show the boarding stop and the buses coming to it,
