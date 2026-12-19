@@ -126,7 +126,7 @@
         if (banner) banner.hidden = true;
     }
 
-    const APP_BUILD = "2026-12-19-bmtc2-live-7";   // must match BUILD in app.py
+    const APP_BUILD = "2026-12-19-bmtc2-live-8";   // must match BUILD in app.py
 
     async function checkHealth() {
         try {
@@ -2331,7 +2331,10 @@
     }
 
     function clearBusMarkers() {
-        state.liveBus.markers.forEach(entry => entry.marker.remove());
+        state.liveBus.markers.forEach(entry => {
+            (entry.popup || entry.marker.getPopup?.())?.remove?.();
+            entry.marker.remove();
+        });
         state.liveBus.markers = [];
         clearBusHeading();
     }
@@ -2342,15 +2345,14 @@
     function openBusPopup(entry) {
         if (!entry?.marker) return;
         state.liveBus.markers.forEach(other => {
-            if (other !== entry) other.marker.getPopup?.()?.remove?.();
+            if (other !== entry) (other.popup || other.marker.getPopup?.())?.remove?.();
         });
-        const popup = entry.marker.getPopup?.();
+        const popup = entry.popup || entry.marker.getPopup?.();
         if (!popup) return;
         if (typeof popup.isOpen === "function" && popup.isOpen()) return;
-        if (typeof entry.marker.togglePopup === "function") entry.marker.togglePopup();
-        else if (typeof popup.setLngLat === "function" && typeof popup.addTo === "function") {
-            const point = entry.marker.getLngLat?.();
-            if (point) popup.setLngLat(point).addTo(state.map);
+        const point = entry.marker.getLngLat?.();
+        if (point && typeof popup.setLngLat === "function" && typeof popup.addTo === "function") {
+            popup.setLngLat(point).addTo(state.map);
         }
     }
 
@@ -2928,7 +2930,7 @@
                     if (points) glideMarker(previous.marker, points); else previous.marker.setLngLat([bus.lon, bus.lat]);
                     markReported(previous.marker.getElement(), reportedAt);
                     previous.marker.setOffset?.(offset);
-                    previous.marker.getPopup().setHTML(content);
+                    previous.popup?.setHTML(content);
                     previous.marker.getElement().classList.toggle("stale", stale);
                     previous.marker.getElement().classList.toggle("unverified", unverifiedBus);
                     previous.marker.getElement().classList.toggle("alternate", bus.group === "alternate");
@@ -2946,8 +2948,17 @@
                 element.innerHTML = `<span class="bus-dir" aria-hidden="true" hidden></span><span aria-hidden="true">🚌</span><span class="bus-route-label">${escapeHtml(bus.route.split(" ")[0])}</span><span class="bus-age" aria-hidden="true" hidden></span>`;
                 markReported(element, reportedAt);
                 setMarkerDirection(element, busBearing(bus));
+                // Do not call Marker#setPopup here. MapLibre's built-in marker
+                // click listener fires a synthetic map click after our handler,
+                // which closes the details and hides the trip panels. We manage
+                // this popup explicitly so marker clicks stay focused and stable.
                 const marker = new maplibregl.Marker({element, anchor: "center", offset})
-                    .setLngLat([bus.lon, bus.lat]).setPopup(popup).addTo(state.map);
+                    .setLngLat([bus.lon, bus.lat]).addTo(state.map);
+                // Keep the popup discoverable through Marker#getPopup without
+                // calling setPopup (which would re-install MapLibre's click
+                // listener that conflicts with our marker control).
+                marker._popup = popup;
+                marker.popup = popup;
                 let hoverCloseTimer = null;
                 element.addEventListener("mouseenter", () => {
                     clearTimeout(hoverCloseTimer);
@@ -2957,7 +2968,7 @@
                 element.addEventListener("mouseleave", () => {
                     clearTimeout(hoverCloseTimer);
                     hoverCloseTimer = setTimeout(() => {
-                        if (live.selectedBusId !== id) marker.getPopup()?.remove?.();
+                        if (live.selectedBusId !== id) popup.remove?.();
                     }, 220);
                 });
                 element.addEventListener("click", (event) => {
@@ -2987,9 +2998,14 @@
                     setTimeout(() => openBusPopup({id, marker}), 0);
                 });
                 element.setAttribute("aria-label", label);
-                live.markers.push({id, marker});
+                live.markers.push({id, marker, popup});
             });
-            previousMarkers.forEach((entry, id) => { if (!retained.has(id)) entry.marker.remove(); });
+            previousMarkers.forEach((entry, id) => {
+                if (!retained.has(id)) {
+                    (entry.popup || entry.marker.getPopup?.())?.remove?.();
+                    entry.marker.remove();
+                }
+            });
             spreadBusMarkers();
             refreshMarkerAges();
             live.lastShown = shown;
@@ -3008,7 +3024,7 @@
                 $("liveBusFollow").hidden = !fresh;
                 if (fresh) $("liveBusFollow").textContent = `Stop following ${bus.label}`;
                 $("liveBusList").querySelectorAll("[data-bus-index]").forEach(row => row.classList.toggle("following", row === button && fresh));
-                live.markers.forEach(item => item.marker.getPopup().remove());
+                live.markers.forEach(item => (item.popup || item.marker.getPopup?.())?.remove?.());
                 openBusPopup(entry);
                 if (!showBusHeading(bus, {frame: false})) {
                     state.map.easeTo({center: [bus.lon, bus.lat], zoom: Math.max(state.map.getZoom(), 15), duration: 650});
