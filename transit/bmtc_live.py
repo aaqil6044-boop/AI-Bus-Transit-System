@@ -38,6 +38,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 BOUNDS = (12.65, 13.45, 77.20, 78.00)
 FRESH_SECONDS = 120
 DEFAULT_REQUEST_TIMEOUT = 12
+DETAIL_REQUEST_TIMEOUT = 8
 BOARD_MATCH_M = 300      # planned boarding stop must be this close to a BMTC stop
 ALIGHT_MATCH_M = 450     # alighting stop is only used to confirm the direction of travel
 AMBIGUOUS_M = 80         # two branches this similar (loop routes) cannot be told apart
@@ -52,10 +53,11 @@ class BMTCUnavailable(RuntimeError):
         self.status = status
 
 
-def _request_timeout() -> float:
+def _request_timeout(endpoint: str = "") -> float:
     """BMTC can take several seconds to answer during busy periods."""
     try:
-        return max(8.0, min(float(os.environ.get("BMTC_TIMEOUT", DEFAULT_REQUEST_TIMEOUT)), 30.0))
+        default = DETAIL_REQUEST_TIMEOUT if endpoint == "SearchByRouteDetails_v4" else DEFAULT_REQUEST_TIMEOUT
+        return max(6.0, min(float(os.environ.get("BMTC_TIMEOUT", default)), 30.0))
     except (TypeError, ValueError):
         return float(DEFAULT_REQUEST_TIMEOUT)
 
@@ -73,7 +75,7 @@ def _post(endpoint: str, payload: dict) -> dict:
         }, method="POST",
     )
     try:
-        with health.timed("bmtc"), build_opener(ProxyHandler({})).open(request, timeout=_request_timeout()) as response:
+        with health.timed("bmtc"), build_opener(ProxyHandler({})).open(request, timeout=_request_timeout(endpoint)) as response:
             result = json.load(response)
     except HTTPError as error:
         if error.code in (401, 403):
