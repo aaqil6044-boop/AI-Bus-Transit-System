@@ -1,6 +1,9 @@
 """Small, optional adapter for BMTC's documented mobile API.
 
-Endpoint shapes are documented by the community Bengaluru Transit SDK at
+The default production provider is Namma BMTC 2.0's public Socket.IO feed. Its
+route catalogue and socket shapes are documented by the community reference at
+https://github.com/Vonter/open-bmtc-2.0. The legacy endpoint shapes are also
+documented by the community Bengaluru Transit SDK at
 https://github.com/Sync271/bengaluru-transit (MIT) and
 https://github.com/PratyushBalaji/BMTC-API. BMTC owns the API; neither source
 is an official BMTC developer agreement. Failures must never block OTP routing.
@@ -26,14 +29,17 @@ import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from http.cookiejar import CookieJar
 from urllib.error import HTTPError, URLError
-from urllib.request import ProxyHandler, Request, build_opener
+from urllib.parse import urlencode
+from urllib.request import HTTPCookieProcessor, ProxyHandler, Request, build_opener
 
 from . import health, reliability
 
 API_ROOT = os.environ.get(
     "BMTC_API_ROOT", "https://bmtcmobileapi.karnataka.gov.in/WebAPI"
 ).rstrip("/")
+BMTC2_ROOT = "https://production.zophop.com"
 IST = timezone(timedelta(hours=5, minutes=30))
 BOUNDS = (12.65, 13.45, 77.20, 78.00)
 FRESH_SECONDS = 120
@@ -45,12 +51,172 @@ AMBIGUOUS_M = 80         # two branches this similar (loop routes) cannot be tol
 ESTIMATE_PROGRESS_M = 700
 _cache: dict[str, tuple[float, dict]] = {}
 _cache_lock = threading.Lock()
+_bmtc2_routes: tuple[float, list[dict]] | None = None
+_bmtc2_routes_lock = threading.Lock()
 
 
 class BMTCUnavailable(RuntimeError):
     def __init__(self, message: str, status: int | None = None):
         super().__init__(message)
         self.status = status
+
+
+class BMTC2Unavailable(BMTCUnavailable):
+    """The current Namma BMTC 2.0 feed could not be queried."""
+
+
+def _bmtc2_timeout() -> float:
+    try:
+        return max(5.0, min(float(os.environ.get("BMTC2_TIMEOUT", 15)), 30.0))
+    except (TypeError, ValueError):
+        return 15.0
+
+
+def _bmtc2_http(method: str, url: str, body: bytes | None = None,
+                *, opener=None, timeout: float | None = None) -> bytes:
+    request = Request(url, data=body, method=method, headers={
+        "Accept": "application/json, text/plain, */*",
+        "Content-Type": "application/json" if body is not None else "application/json",
+        "User-Agent": "BengaluruTransitAssistant/2.0",
+        "Origin": "https://mybmtc.karnataka.gov.in",
+    })
+    try:
+        client = opener or build_opener(ProxyHandler({}))
+        with client.open(request, timeout=timeout or _bmtc2_timeout()) as response:
+            return response.read()
+    except HTTPError as error:
+        raise BMTC2Unavailable(f"BMTC 2.0 returned HTTP {error.code}.", error.code) from error
+    except (URLError, TimeoutError, OSError) as error:
+        raise BMTC2Unavailable("BMTC 2.0 live service could not be reached.") from error
+
+
+def _bmtc2_json(method: str, url: str, body: dict | None = None,
+                *, opener=None) -> dict | list:
+    raw = _bmtc2_http(method, url,
+                      json.dumps(body, separators=(",", ":")).encode("utf-8") if body is not None else None,
+                      opener=opener)
+    try:
+        result = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise BMTC2Unavailable("BMTC 2.0 returned an unreadable response.") from error
+    if not isinstance(result, (dict, list)):
+        raise BMTC2Unavailable("BMTC 2.0 returned an unexpected response.")
+    return result
+
+
+def _bmtc2_route_catalogue() -> list[dict]:
+    """Fetch the 2.0 route IDs once per half hour; the response is a 3 MB catalogue."""
+    global _bmtc2_routes
+    now = time.monotonic()
+    with _bmtc2_routes_lock:
+        if _bmtc2_routes and _bmtc2_routes[0] > now:
+            return _bmtc2_routes[1]
+    day = datetime.now(IST).strftime("%A")
+    result = _bmtc2_json("GET", f"{BMTC2_ROOT}/scheduler_v4/v4/bengaluru/autocomplete/route?day={day}")
+    routes = [row for row in result if isinstance(row, dict)] if isinstance(result, list) else []
+    if not routes:
+        raise BMTC2Unavailable("BMTC 2.0 returned no route catalogue.")
+    with _bmtc2_routes_lock:
+        _bmtc2_routes = (time.monotonic() + 1800, routes)
+    return routes
+
+
+def _bmtc2_route_ids(route_number: str) -> list[tuple[str, str]]:
+    wanted = _search_term(route_number).strip().casefold()
+    full = route_number.strip().casefold()
+    normalize = lambda value: re.sub(r"[^a-z0-9]", "", str(value or "").casefold())
+    rows = _bmtc2_route_catalogue()
+    exact = [(str(row.get("route_id")), str(row.get("route_name"))) for row in rows
+             if normalize(row.get("route_name")) == normalize(full) and row.get("route_id")]
+    if not exact:
+        exact = [(str(row.get("route_id")), str(row.get("route_name"))) for row in rows
+                 if normalize(str(row.get("route_name") or "").split(maxsplit=1)[0]) == normalize(wanted)
+                 and row.get("route_id")]
+    # A route catalogue normally has one entry per direction. Keep the exact route
+    # only; broad variants are not the same service and produce misleading markers.
+    return list(dict.fromkeys(exact))[:4]
+
+
+def _bmtc2_payload_packets(body: bytes) -> list[str]:
+    text = body.decode("utf-8", errors="replace")
+    packets: list[str] = []
+    cursor = 0
+    while cursor < len(text):
+        colon = text.find(":", cursor)
+        if colon > cursor and text[cursor:colon].isdigit():
+            size = int(text[cursor:colon])
+            start = colon + 1
+            packets.append(text[start:start + size])
+            cursor = start + size
+        else:
+            packets.append(text[cursor:])
+            break
+    return packets
+
+
+def _bmtc2_socket_url(base: str, path: str, sid: str | None = None) -> str:
+    endpoint = base.rstrip("/") + "/" + path.strip("/") + "/"
+    params = {"EIO": "3", "transport": "polling", "t": str(int(time.time() * 1000))}
+    if sid:
+        params["sid"] = sid
+    return endpoint + "?" + urlencode(params)
+
+
+def _bmtc2_socket_snapshot(route_ids: list[str]) -> list[dict]:
+    meta = json.dumps({"androidModel": "generic-client", "androidVersionCode": 1340,
+                       "city": "bengaluru", "language": "en", "osVersion": 35}, separators=(",", ":"))
+    config = _bmtc2_json("GET", f"{BMTC2_ROOT}/configuration/crts/live/v2/cities/bengaluru?{urlencode({'meta': meta})}")
+    connection = config.get("connection") if isinstance(config, dict) else None
+    if not isinstance(connection, dict) or not connection.get("baseUrl") or not connection.get("path"):
+        raise BMTC2Unavailable("BMTC 2.0 did not provide a live socket configuration.")
+    opener = build_opener(ProxyHandler({}), HTTPCookieProcessor(CookieJar()))
+    handshake = _bmtc2_http("GET", _bmtc2_socket_url(str(connection["baseUrl"]), str(connection["path"])),
+                             opener=opener, timeout=_bmtc2_timeout())
+    packets = _bmtc2_payload_packets(handshake)
+    opened = next((packet for packet in packets if packet.startswith("0")), "")
+    try:
+        sid = json.loads(opened[1:])["sid"]
+    except (KeyError, IndexError, json.JSONDecodeError) as error:
+        raise BMTC2Unavailable("BMTC 2.0 live socket handshake was invalid.") from error
+    url = _bmtc2_socket_url(str(connection["baseUrl"]), str(connection["path"]), sid)
+    _bmtc2_http("POST", url, b"2:40", opener=opener, timeout=_bmtc2_timeout())
+    for index, route_id in enumerate(route_ids):
+        argument = json.dumps({"requestId": f"bengaluru-transit-{index}", "ref": f"routes:{route_id}"}, separators=(",", ":"))
+        packet = "42" + json.dumps(["subscribe", argument], separators=(",", ":"))
+        _bmtc2_http("POST", url, f"{len(packet.encode('utf-8'))}:{packet}".encode("utf-8"),
+                     opener=opener, timeout=_bmtc2_timeout())
+    try:
+        raw = _bmtc2_http("GET", url, opener=opener, timeout=_bmtc2_timeout())
+    except BMTC2Unavailable:
+        return []
+    vehicles: list[dict] = []
+    for packet in _bmtc2_payload_packets(raw):
+        if not packet.startswith("42"):
+            if packet == "2":
+                try:
+                    _bmtc2_http("POST", url, b"1:3", opener=opener, timeout=_bmtc2_timeout())
+                except BMTC2Unavailable:
+                    pass
+            continue
+        try:
+            event = json.loads(packet[2:])
+            message = event[1] if isinstance(event, list) and len(event) > 1 else None
+            if isinstance(message, str):
+                message = json.loads(message)
+            response = message.get("res") if isinstance(message, dict) else None
+            route_ref = message.get("ref", "") if isinstance(message, dict) else ""
+            route_id = route_ref.split(":", 1)[1] if ":" in route_ref else ""
+            if not isinstance(response, dict):
+                continue
+            for value in response.values():
+                item = json.loads(value) if isinstance(value, str) else value
+                if not isinstance(item, dict):
+                    continue
+                item["_route_id"] = route_id
+                vehicles.append(item)
+        except (TypeError, ValueError, json.JSONDecodeError):
+            continue
+    return vehicles
 
 
 def _request_timeout(endpoint: str = "") -> float:
@@ -179,6 +345,86 @@ def _vehicle(value: dict, route_number: str, direction: str,
         "age_seconds": age,
         "freshness": freshness(age),
     }
+
+
+def _bmtc2_vehicle(value: dict, route_number: str) -> dict | None:
+    """Convert one Namma BMTC 2.0 socket record to the app's vehicle shape."""
+    lat = _number(value.get("_latitude", value.get("latitude")))
+    lon = _number(value.get("_longitude", value.get("longitude")))
+    timestamp = _number(value.get("tS"))
+    if lat is None or lon is None or not (BOUNDS[0] <= lat <= BOUNDS[1] and BOUNDS[2] <= lon <= BOUNDS[3]):
+        return None
+    if timestamp is None:
+        # A position without a timestamp cannot be called live safely.
+        return None
+    age = max(0, int(datetime.now(timezone.utc).timestamp() - timestamp / 1000))
+    if age > FRESH_SECONDS:
+        return None
+    label = str(value.get("vNo") or value.get("vehicleNo") or "BMTC bus")
+    return {
+        "id": label,
+        "label": label,
+        "route": route_number,
+        "direction": "unknown",
+        "lat": lat,
+        "lon": lon,
+        "heading": _number(value.get("bearing")),
+        "next_stop": "",
+        "eta": str(value.get("eta") or ""),
+        "eta_stop": "",
+        "updated_at": datetime.fromtimestamp(timestamp / 1000, timezone.utc).astimezone(IST).isoformat(timespec="seconds"),
+        "age_seconds": age,
+        "freshness": "fresh",
+        "relevance": "unverified",
+        "reason": "BMTC 2.0 reported this bus on the selected route; stop-level direction is not exposed by the live socket.",
+    }
+
+
+def _bmtc2_live_route(route_number: str, stop_lat: float | None = None,
+                      stop_lon: float | None = None, *, force_refresh: bool = False,
+                      alight_lat: float | None = None, alight_lon: float | None = None,
+                      stop_name: str | None = None, alight_name: str | None = None) -> dict:
+    """Read current route vehicles from BMTC 2.0's public Socket.IO feed."""
+    route_number = str(route_number).strip()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 .-]{0,29}", route_number):
+        raise ValueError("Choose a valid BMTC route number.")
+    if (stop_lat is None) != (stop_lon is None) or (alight_lat is None) != (alight_lon is None):
+        raise ValueError("Both coordinates for each stop are required.")
+    for lat, lon, what in ((stop_lat, stop_lon, "boarding"), (alight_lat, alight_lon, "alighting")):
+        if lat is not None and not (BOUNDS[0] <= float(lat) <= BOUNDS[1] and BOUNDS[2] <= float(lon) <= BOUNDS[3]):
+            raise ValueError(f"Choose a {what} stop inside the Bengaluru routing area.")
+    key = "v2|" + route_number.casefold()
+    if stop_lat is not None:
+        key += f"|{float(stop_lat):.4f},{float(stop_lon):.4f}"
+    if alight_lat is not None:
+        key += f">{float(alight_lat):.4f},{float(alight_lon):.4f}"
+    cached = _cached_route(key)
+    if cached and not force_refresh:
+        return cached
+    route_pairs = _bmtc2_route_ids(route_number)
+    if not route_pairs:
+        return _save_route(key, {"available": True, "route": route_number, "vehicles": [], "hidden": [],
+                                "counts": _counts([]), "direction": None,
+                                "message": "No matching BMTC 2.0 route was returned.", "updated_at": None})
+    with health.timed("bmtc"):
+        raw_vehicles = _bmtc2_socket_snapshot([route_id for route_id, _name in route_pairs])
+    vehicles = []
+    seen = set()
+    for raw in raw_vehicles:
+        item = _bmtc2_vehicle(raw, route_number)
+        if item and item["id"] not in seen:
+            seen.add(item["id"])
+            vehicles.append(item)
+    vehicles.sort(key=lambda item: (item["age_seconds"], item["label"]))
+    result = {
+        "available": True, "route": route_number, "vehicles": vehicles, "hidden": [],
+        "counts": _counts(vehicles), "direction": None,
+        "message": "" if vehicles else "BMTC 2.0 is reachable, but it published no fresh buses on this route right now.",
+        "updated_at": datetime.now(IST).isoformat(timespec="seconds"),
+        "provider": "bmtc2-socket",
+        "route_ids": [route_id for route_id, _name in route_pairs],
+    }
+    return _save_route(key, result)
 
 
 def _fresher(new: dict, old: dict | None) -> bool:
@@ -424,7 +670,7 @@ def _classify(item: dict, branch: dict, match: dict) -> dict:
     return item
 
 
-def live_route(route_number: str, stop_lat: float | None = None,
+def _legacy_live_route(route_number: str, stop_lat: float | None = None,
                stop_lon: float | None = None, *, force_refresh: bool = False,
                alight_lat: float | None = None, alight_lon: float | None = None,
                stop_name: str | None = None, alight_name: str | None = None) -> dict:
@@ -589,6 +835,31 @@ def live_route(route_number: str, stop_lat: float | None = None,
         else:
             result["boarding_stop"] = None
     return _save_route(cache_key, result)
+
+
+def live_route(route_number: str, stop_lat: float | None = None,
+               stop_lon: float | None = None, *, force_refresh: bool = False,
+               alight_lat: float | None = None, alight_lon: float | None = None,
+               stop_name: str | None = None, alight_name: str | None = None) -> dict:
+    """Use the current 2.0 feed in production, with the legacy adapter available as a fallback."""
+    provider = os.environ.get("BMTC_LIVE_PROVIDER", "bmtc2").strip().casefold()
+    if provider in {"bmtc2", "2", "socket", "current"}:
+        try:
+            return _bmtc2_live_route(route_number, stop_lat, stop_lon, force_refresh=force_refresh,
+                                     alight_lat=alight_lat, alight_lon=alight_lon,
+                                     stop_name=stop_name, alight_name=alight_name)
+        except BMTC2Unavailable as error:
+            # The old API is retained for a controlled compatibility fallback. It is not used
+            # when 2.0 answers with an empty route, because that would reintroduce stale markers.
+            try:
+                return _legacy_live_route(route_number, stop_lat, stop_lon, force_refresh=force_refresh,
+                                          alight_lat=alight_lat, alight_lon=alight_lon,
+                                          stop_name=stop_name, alight_name=alight_name)
+            except BMTCUnavailable:
+                raise BMTCUnavailable(str(error)) from error
+    return _legacy_live_route(route_number, stop_lat, stop_lon, force_refresh=force_refresh,
+                              alight_lat=alight_lat, alight_lon=alight_lon,
+                              stop_name=stop_name, alight_name=alight_name)
 
 
 def _counts(vehicles: list[dict]) -> dict:

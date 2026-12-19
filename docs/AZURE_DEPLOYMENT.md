@@ -31,6 +31,10 @@ The Gemini key belongs in the host secret file, not in Git:
 /etc/bengaluru-transit.env
 ```
 
+The application service selects BMTC 2.0 live tracking with
+`BMTC_LIVE_PROVIDER=bmtc2`. After updating the code, reload the service unit and
+restart the application so the current live socket provider is active.
+
 ## Cost control
 
 Use **Stop** in the Azure portal and wait for **Stopped (deallocated)** when the VM is not needed. The disk and public IP can still create small charges. Never commit API keys, databases, logs, or downloaded runtime artifacts.

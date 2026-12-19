@@ -33,7 +33,7 @@ Python HTTP application (port 8765)
                     `-- BMTC GTFS + Bengaluru OpenStreetMap graph
 ```
 
-OpenTripPlanner supplies scheduled journeys and street geometry. The Python application validates, ranks, and explains those journeys. The live-bus layer separately checks BMTC vehicle positions against the selected route, direction, boarding stop, and alighting stop.
+OpenTripPlanner supplies scheduled journeys and street geometry. The Python application validates, ranks, and explains those journeys. The live-bus layer separately checks BMTC vehicle positions against the selected route. Production uses BMTC 2.0's public route catalogue and Socket.IO feed (`BMTC_LIVE_PROVIDER=bmtc2`); the legacy mobile endpoint remains a compatibility fallback. Positions without a fresh BMTC timestamp are discarded rather than shown as live.
 
 ## Requirements
 
@@ -132,7 +132,7 @@ node tests/journey-live.test.cjs
 node tests/live-alternates.test.cjs
 ```
 
-The live-feed tests use controlled fixtures. Automated tests cannot guarantee that BMTC's external service is online or that a vehicle's published GPS position is accurate.
+The live-feed tests use controlled fixtures, plus a real BMTC 2.0 smoke check before deployment. Automated tests cannot guarantee that BMTC's external service is online or that a vehicle's published GPS position is accurate.
 
 ## Sharing a temporary public demo
 

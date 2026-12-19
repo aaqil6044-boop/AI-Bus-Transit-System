@@ -126,7 +126,7 @@
         if (banner) banner.hidden = true;
     }
 
-    const APP_BUILD = "2026-11-13-next-service-1";   // must match BUILD in app.py
+    const APP_BUILD = "2026-12-19-bmtc2-live-1";   // must match BUILD in app.py
 
     async function checkHealth() {
         try {

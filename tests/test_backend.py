@@ -7,6 +7,7 @@ import os
 os.environ.setdefault("RELIABILITY", "off")   # tests never write the real reliability database
 import os
 os.environ.setdefault("GEOCODER", "off")   # tests never look places up online
+os.environ.setdefault("BMTC_LIVE_PROVIDER", "legacy")
 import json
 import sqlite3
 import tempfile

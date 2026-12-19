@@ -32,6 +32,7 @@ function Test-Router {
 
 try {
     if (-not $pythonExe) { throw 'Python was not found. Install Python 3.12 or newer and make sure python.exe is on PATH.' }
+    $env:BMTC_LIVE_PROVIDER = 'bmtc2'
     if (-not (Test-Path -LiteralPath (Join-Path $otpDir 'graph.obj'))) {
         throw 'Routing graph is missing. Run build-otp-graph.cmd first.'
     }
