@@ -499,7 +499,9 @@ def _add_stretch_lines(database, routes, excluded):
                         continue
                     seen.add(base(line['route']))
                     others.append(line['route'])
-                leg['also_served_by'] = others[:4]
+                # Keep the complete practical set returned by lines_for_stretch
+                # (the selected line plus up to five other applicable lines).
+                leg['also_served_by'] = others[:5]
 
 
 def _rank(routes, preference):

@@ -126,7 +126,7 @@
         if (banner) banner.hidden = true;
     }
 
-    const APP_BUILD = "2026-12-19-bmtc2-live-5";   // must match BUILD in app.py
+    const APP_BUILD = "2026-12-19-bmtc2-live-6";   // must match BUILD in app.py
 
     async function checkHealth() {
         try {
@@ -1896,7 +1896,7 @@
             }
             if (match) {
                 const lines = [wanted, ...[match.leg.route_name, ...(match.leg.also_served_by || [])]
-                    .filter(n => base(n) !== base(wanted))].slice(0, 1);
+                    .filter(n => base(n) !== base(wanted))].slice(0, 6);
                 trackSearchBuses(lines, [match.route], false, placeOf(match.leg.from, "boarding stop"), placeOf(match.leg.to, "alighting stop"), []);
             } else if (state.origin) {
                 trackSearchBuses([wanted], [], false, placeOf(state.origin, "your start"),
@@ -2214,7 +2214,7 @@
         // The planned bus first, then any other bus number the timetable runs over the same stretch
         // (same boarding stop, same alighting stop, same direction): whichever comes first will do.
         const lines = nextBus
-            ? [...new Set([nextBus.route_name, ...(Array.isArray(nextBus.also_served_by) ? nextBus.also_served_by : [])])].slice(0, 5)
+            ? [...new Set([nextBus.route_name, ...(Array.isArray(nextBus.also_served_by) ? nextBus.also_served_by : [])])].slice(0, 6)
             : [...new Set(fallback)].slice(0, 1);
         const boardingStop = placeOf(nextBus?.from || state.origin, "boarding stop") ||
             placeOf(state.origin, "boarding stop");
@@ -5962,7 +5962,10 @@
             const base = name => String(name || "").toUpperCase().split(" ")[0];
             const route = normalizeRoutes(state.lastPlan).find(r => (r.legs || []).some(l => l.transit && base(l.route_name) === base(shared.bus)));
             const leg = route?.legs.find(l => l.transit && base(l.route_name) === base(shared.bus));
-            if (leg) trackSearchBuses([leg.route_name], [route], false, placeOf(leg.from, "boarding stop"), placeOf(leg.to, "alighting stop"), []);
+            if (leg) {
+                const lines = [leg.route_name, ...(leg.also_served_by || [])].slice(0, 6);
+                trackSearchBuses(lines, [route], false, placeOf(leg.from, "boarding stop"), placeOf(leg.to, "alighting stop"), []);
+            }
         }
     }
 
