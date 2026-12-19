@@ -53,6 +53,8 @@ _cache: dict[str, tuple[float, dict]] = {}
 _cache_lock = threading.Lock()
 _bmtc2_routes: tuple[float, list[dict]] | None = None
 _bmtc2_routes_lock = threading.Lock()
+_bmtc2_details: dict[str, tuple[float, dict]] = {}
+_bmtc2_details_lock = threading.Lock()
 
 
 class BMTCUnavailable(RuntimeError):
@@ -135,6 +137,50 @@ def _bmtc2_route_ids(route_number: str) -> list[tuple[str, str]]:
     # A route catalogue normally has one entry per direction. Keep the exact route
     # only; broad variants are not the same service and produce misleading markers.
     return list(dict.fromkeys(exact))[:4]
+
+
+def _bmtc2_route_branches(route_pairs: list[tuple[str, str]]) -> list[dict]:
+    """Build the same ordered-stop shape used by the legacy direction checker."""
+    day = datetime.now(IST).strftime("%A")
+    branches = []
+    for route_id, route_name in route_pairs:
+        now = time.monotonic()
+        with _bmtc2_details_lock:
+            cached = _bmtc2_details.get(route_id)
+        if cached and cached[0] > now:
+            details = cached[1]
+        else:
+            details = _bmtc2_json(
+                "GET", f"{BMTC2_ROOT}/scheduler_v4/v4/bengaluru/routedetails?{urlencode({'route_id': route_id, 'day': day})}"
+            )
+            if not isinstance(details, dict) or not isinstance(details.get("route"), dict):
+                raise BMTC2Unavailable("BMTC 2.0 returned no stop sequence for the selected route.")
+            with _bmtc2_details_lock:
+                _bmtc2_details[route_id] = (time.monotonic() + 1800, details)
+        route = details.get("route") or {}
+        groups = [row for row in (route.get("stopSequenceWithDetails") or []) if isinstance(row, dict)]
+        if len(groups) < 2:
+            continue
+        last = route.get("last_stop") or {}
+        terminal = str(last.get("stop_name") or route_name or "")
+        stations = [{
+            "index": index,
+            "id": str(group.get("stop_id")) if group.get("stop_id") is not None else None,
+            "name": str(group.get("stop_name") or group.get("rmsStopName") or ""),
+            "lat": _number(group.get("stop_lat")),
+            "lon": _number(group.get("stop_lon")),
+            "group": {"vehicleDetails": []},
+        } for index, group in enumerate(groups)]
+        branches.append({
+            "route_id": route_id,
+            "direction": f"towards {terminal}" if terminal else route_id,
+            "stations": stations,
+            "by_id": {station["id"]: station["index"] for station in stations if station["id"]},
+            "map_data": [],
+        })
+    if not branches:
+        raise BMTC2Unavailable("BMTC 2.0 returned no usable stop sequence for the selected route.")
+    return branches
 
 
 def _bmtc2_payload_packets(body: bytes) -> list[str]:
@@ -370,13 +416,14 @@ def _bmtc2_vehicle(value: dict, route_number: str) -> dict | None:
         "lon": lon,
         "heading": _number(value.get("bearing")),
         "next_stop": "",
-        "eta": str(value.get("eta") or ""),
+        "eta": "",
+        "eta_seconds": _number(value.get("eta")),
         "eta_stop": "",
         "updated_at": datetime.fromtimestamp(timestamp / 1000, timezone.utc).astimezone(IST).isoformat(timespec="seconds"),
         "age_seconds": age,
         "freshness": "fresh",
         "relevance": "unverified",
-        "reason": "BMTC 2.0 reported this bus on the selected route; stop-level direction is not exposed by the live socket.",
+        "reason": "BMTC 2.0 reported this bus on the selected route; direction is checked against its ordered stop sequence when journey stops are supplied.",
     }
 
 
@@ -408,22 +455,81 @@ def _bmtc2_live_route(route_number: str, stop_lat: float | None = None,
                                 "message": "No matching BMTC 2.0 route was returned.", "updated_at": None})
     with health.timed("bmtc"):
         raw_vehicles = _bmtc2_socket_snapshot([route_id for route_id, _name in route_pairs])
-    vehicles = []
-    seen = set()
+    branches = _bmtc2_route_branches(route_pairs)
+    branch_by_id = {branch["route_id"]: branch for branch in branches}
+    board = (float(stop_lat), float(stop_lon)) if stop_lat is not None else None
+    alight = (float(alight_lat), float(alight_lon)) if alight_lat is not None else None
+    match = _match_direction(branches, board, alight, stop_name, alight_name)
+    chosen: dict[str, tuple[dict, dict]] = {}
     for raw in raw_vehicles:
         item = _bmtc2_vehicle(raw, route_number)
-        if item and item["id"] not in seen:
-            seen.add(item["id"])
-            vehicles.append(item)
-    vehicles.sort(key=lambda item: (item["age_seconds"], item["label"]))
+        branch = branch_by_id.get(str(raw.get("_route_id")))
+        if not item or not branch:
+            continue
+        item["direction"] = branch["direction"]
+        index = branch["by_id"].get(str(raw.get("sId")))
+        progress_source = "feed"
+        if index is None:
+            nearest = _nearest_station(branch["stations"], item["lat"], item["lon"])
+            if nearest and nearest[0] <= ESTIMATE_PROGRESS_M:
+                index, progress_source = nearest[1]["index"], "estimated"
+        item["_index"] = index
+        item["progress_source"] = progress_source if index is not None else None
+        item["_etas"] = {}
+        if index is not None and index + 1 < len(branch["stations"]):
+            item["next_stop"] = branch["stations"][index + 1]["name"]
+        previous = chosen.get(item["id"])
+        if previous is None or _fresher(item, previous[0]):
+            chosen[item["id"]] = (item, branch)
+        elif previous[0]["age_seconds"] == item["age_seconds"] and previous[1]["direction"] != branch["direction"]:
+            previous[0]["_conflict"] = True
+    classified = []
+    for item, branch in chosen.values():
+        conflict = item.pop("_conflict", False)
+        _classify(item, branch, {**match, "verified": False, "valid": []} if conflict else match)
+        classified.append(item)
+    order = {"approaching": 0, "unverified": 1, "passed": 2, "wrong_direction": 3}
+    classified.sort(key=lambda value: (order[value["relevance"]], value["stops_away"] if value["stops_away"] is not None else 999,
+                                       value["age_seconds"] or 0, value["label"]))
+    vehicles = [value for value in classified if value["relevance"] in ("approaching", "unverified")]
+    hidden = [{"id": value["id"], "label": value["label"], "relevance": value["relevance"],
+               "reason": value["reason"], "direction": value["direction"],
+               "freshness": value["freshness"], "lat": value["lat"], "lon": value["lon"]}
+              for value in classified if value["relevance"] in ("passed", "wrong_direction")]
+    if vehicles:
+        message = ""
+    elif classified:
+        message = "BMTC reports buses on this route, but none are heading toward your boarding stop right now."
+    else:
+        message = "BMTC 2.0 is reachable, but it published no fresh buses on this route right now."
+    direction = None if board is None else {
+        "verified": match["verified"],
+        "branch": match["primary"]["direction"] if match["primary"] else None,
+        "board_station": ({"name": match["board"][1]["name"], "distance_m": round(match["board"][0])}
+                          if match.get("board") else None),
+        "alight_station": ({"name": match["alight"][1]["name"], "distance_m": round(match["alight"][0])}
+                           if match.get("alight") else None),
+        "note": match["note"],
+    }
     result = {
-        "available": True, "route": route_number, "vehicles": vehicles, "hidden": [],
-        "counts": _counts(vehicles), "direction": None,
-        "message": "" if vehicles else "BMTC 2.0 is reachable, but it published no fresh buses on this route right now.",
+        "available": True, "route": route_number, "vehicles": vehicles, "hidden": hidden,
+        "counts": _counts(classified), "direction": direction,
+        "message": message,
         "updated_at": datetime.now(IST).isoformat(timespec="seconds"),
         "provider": "bmtc2-socket",
         "route_ids": [route_id for route_id, _name in route_pairs],
     }
+    if board is not None and match.get("primary") and match.get("board"):
+        distance, station = match["board"]
+        arrivals = [value for value in vehicles if value.get("relevance") == "approaching"
+                    and value.get("board_stop") == station.get("name")]
+        result["boarding_stop"] = {
+            "name": station["name"], "direction": match["primary"]["direction"],
+            "distance_m": round(distance), "arrivals": arrivals,
+            "direction_verified": match["verified"],
+        }
+    elif board is not None:
+        result["boarding_stop"] = None
     return _save_route(key, result)
 
 
