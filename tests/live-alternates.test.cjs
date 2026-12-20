@@ -293,6 +293,33 @@ const answer = (vehicles, hidden = []) => ({ ok: true, json: async () => ({ avai
     state.lastPlan = { routes: [far] };
     assert.equal(T.routeDetourNote(far), '', 'nothing to compare with, no note');
 
+    // BMTC 2.0 feed: a planned trip shows only buses heading to the stop, at most 8, never the whole fleet.
+    T.stopLiveBusTracking();
+    const fleet = [...Array(15)].map((_, i) => bus(`ap${i}`, '500D', 13.0 - i * 0.02, 77.5, { stops_away: i + 1 }))
+        .concat([...Array(10)].map((_, i) => bus(`un${i}`, '500D', 12.6 + i * 0.01, 77.9, { relevance: 'unverified', stops_away: null })));
+    const bmtc2 = (verified) => async () => ({ ok: true, json: async () => ({ available: true, provider: 'bmtc2-socket',
+        vehicles: fleet, hidden: [], direction: { verified, note: 'checked' }, boarding_stop: null }) });
+    fetchImpl = bmtc2(true);
+    T.trackSearchBuses(['500D'], [A], false, { name: 'Stop One', lat: 13, lon: 77.5 }, { name: 'Dest', lat: 13.1, lon: 77.6 }, []);
+    await new Promise(r => setTimeout(r, 30));
+    let drawn = state.liveBus.lastShown;
+    assert.ok(drawn.length <= 8, `at most 8 buses for a journey, got ${drawn.length}`);
+    assert.ok(drawn.every(b => b.relevance === 'approaching'), 'verified direction: only buses heading to the stop');
+    // same check from the assistant / a stop lookup, which passes no journey object
+    T.stopLiveBusTracking();
+    T.trackSearchBuses(['500D'], [], false, { name: 'Stop One', lat: 13, lon: 77.5 }, { name: 'Dest', lat: 13.1, lon: 77.6 }, []);
+    await new Promise(r => setTimeout(r, 30));
+    drawn = state.liveBus.lastShown;
+    assert.ok(drawn.length <= 8 && drawn.every(b => b.relevance === 'approaching'), 'lookups without a journey are filtered too');
+    // direction not verified: only buses near the stop, not across the city
+    T.stopLiveBusTracking();
+    fetchImpl = bmtc2(false);
+    T.trackSearchBuses(['500D'], [A], false, { name: 'Stop One', lat: 13, lon: 77.5 }, { name: 'Dest', lat: 13.1, lon: 77.6 }, []);
+    await new Promise(r => setTimeout(r, 30));
+    drawn = state.liveBus.lastShown;
+    assert.ok(drawn.length <= 8 && !drawn.some(b => String(b.id).startsWith('un')), 'unverified buses 40 km away are not drawn');
+    T.stopLiveBusTracking();
+
     // static checks for the display fixes
     const css = fs.readFileSync('static/styles.css', 'utf8');
     const page = fs.readFileSync('static/index.html', 'utf8');
