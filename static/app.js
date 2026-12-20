@@ -126,7 +126,7 @@
         if (banner) banner.hidden = true;
     }
 
-    const APP_BUILD = "2026-12-20-live-filter-9";   // must match BUILD in app.py
+    const APP_BUILD = "2026-12-20-live-filter-10";   // must match BUILD in app.py
 
     async function checkHealth() {
         try {
@@ -2756,7 +2756,9 @@
             // A boarding-stop-only lookup keeps the older nearby-feed view,
             // because there is no destination against which to determine the
             // correct branch.
-            const scoped = !!(live.routes && live.journeys?.length === 1 && live.boardingStop && boardingPoint);
+            // Any lookup tied to a boarding stop is filtered, whether it came from a planned journey,
+            // the assistant or a stop page. Only a bare route view with no stop shows the whole route.
+            const scoped = !!(live.routes && live.boardingStop && boardingPoint);
             // With a destination and a verified direction, only buses heading to the boarding stop are
             // drawn. When BMTC 2.0 cannot verify the branch, fall back to buses within 4 km instead of
             // the whole route's fleet across the city.
