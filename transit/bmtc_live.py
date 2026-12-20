@@ -491,10 +491,10 @@ def _bmtc2_live_route(route_number: str, stop_lat: float | None = None,
     order = {"approaching": 0, "unverified": 1, "passed": 2, "wrong_direction": 3}
     classified.sort(key=lambda value: (order[value["relevance"]], value["stops_away"] if value["stops_away"] is not None else 999,
                                        value["age_seconds"] or 0, value["label"]))
-    # Keep every fresh BMTC 2.0 vehicle in the response. The direction verdict is
-    # attached to each vehicle, so the UI can show the complete route snapshot while
-    # still distinguishing approaching, passed, and opposite-direction buses.
-    vehicles = classified
+    # Only buses that can still serve the traveller go in ``vehicles``. Buses that have
+    # already passed the boarding stop or run the opposite way are listed in ``hidden``
+    # with their reason, so the map does not fill with the whole city's fleet for a route.
+    vehicles = [value for value in classified if value["relevance"] in ("approaching", "unverified")]
     hidden = [{"id": value["id"], "label": value["label"], "relevance": value["relevance"],
                "reason": value["reason"], "direction": value["direction"],
                "freshness": value["freshness"], "lat": value["lat"], "lon": value["lon"]}
