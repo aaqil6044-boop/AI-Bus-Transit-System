@@ -69,6 +69,8 @@ class BMTC2LiveTests(unittest.TestCase):
              "vNo": "KA01OUT", "tS": 1890000000000},
             {"_route_id": "back", "sId": "back-stop-2", "_latitude": 12.92, "_longitude": 77.52,
              "vNo": "KA01BACK", "tS": 1890000000000},
+            {"_route_id": "out", "sId": "out-stop-2", "_latitude": 12.92, "_longitude": 77.52,
+             "vNo": "KA01PAST", "tS": 1890000000000},
         ]
         branches = [branch("out", "towards Destination", ["Origin", "Board", "Destination"]),
                     branch("back", "towards Origin", ["Destination", "Board", "Origin"])]
@@ -82,7 +84,10 @@ class BMTC2LiveTests(unittest.TestCase):
         self.assertTrue(result["direction"]["verified"])
         self.assertEqual(result["direction"]["branch"], "towards Destination")
         self.assertEqual(result["vehicles"][0]["relevance"], "approaching")
-        self.assertEqual(result["hidden"][0]["relevance"], "wrong_direction")
+        # Passed and opposite-direction buses must not be drawn: only the approaching bus is in vehicles.
+        self.assertEqual([bus["label"] for bus in result["vehicles"]], ["KA01OUT"])
+        self.assertEqual(sorted(bus["relevance"] for bus in result["hidden"]), ["passed", "wrong_direction"])
+        self.assertEqual(result["counts"]["reported"], 3)
 
 
 if __name__ == "__main__":

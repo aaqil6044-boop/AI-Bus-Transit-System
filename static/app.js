@@ -126,7 +126,7 @@
         if (banner) banner.hidden = true;
     }
 
-    const APP_BUILD = "2026-12-19-bmtc2-live-8";   // must match BUILD in app.py
+    const APP_BUILD = "2026-12-20-live-filter-9";   // must match BUILD in app.py
 
     async function checkHealth() {
         try {
@@ -2757,7 +2757,10 @@
             // because there is no destination against which to determine the
             // correct branch.
             const scoped = !!(live.routes && live.journeys?.length === 1 && live.boardingStop && boardingPoint);
-            const strictScoped = scoped && !!live.alightStop && !routeAccurateFeed;
+            // With a destination and a verified direction, only buses heading to the boarding stop are
+            // drawn. When BMTC 2.0 cannot verify the branch, fall back to buses within 4 km instead of
+            // the whole route's fleet across the city.
+            const strictScoped = scoped && !!live.alightStop && (!routeAccurateFeed || !!direction?.verified);
             const reportedCount = buses.filter(bus => bus.group !== "alternate").length;
             buses.forEach(bus => {
                 // Preserve BMTC's direction verdict. Older servers without one remain unverified.
@@ -2775,7 +2778,7 @@
                 // BMTC cannot confirm the branch, keep it out of both the
                 // map and the primary list until the next refresh.
                 shownAll = buses.filter(bus => bus.relevance === "approaching" || liveBusKey(bus) === live.selectedBusId);
-            } else if (scoped && !routeAccurateFeed) {
+            } else if (scoped) {
                 shownAll = buses.filter(bus => bus.relevance === "approaching" ||
                     (bus.distance_m !== null && bus.distance_m <= 4000) || liveBusKey(bus) === live.selectedBusId);
             }
@@ -2791,7 +2794,7 @@
             let shownAlt = shownAll.filter(bus => bus.group === "alternate").sort(order);
             if (scoped) {
                 const followed = shownAll.find(bus => liveBusKey(bus) === live.selectedBusId);
-                if (!routeAccurateFeed) shownMain = shownMain.slice(0, 8);
+                shownMain = shownMain.slice(0, 8);
                 shownAlt = shownAlt.slice(0, 6);
                 if (followed && !shownMain.includes(followed) && !shownAlt.includes(followed))
                     (followed.group === "alternate" ? shownAlt : shownMain).push(followed);
@@ -2884,9 +2887,7 @@
             const hiddenHtml = hiddenAll.length
                 ? `<details class="live-route-details"><summary>${hiddenAll.length} hidden: ${hiddenPassed} already passed your stop, ${hiddenOpposite} going the other way</summary><ul class="hidden-buses">${hiddenAll.map(bus => `<li><b>${escapeHtml(bus.label)}</b> · ${escapeHtml(bus.reason || "")}</li>`).join("")}</ul></details>` : "";
             const rows = list => list.map(bus => busRow(bus, shown.indexOf(bus), live)).join("");
-            const otherBusRows = routeAccurateFeed
-                ? rows(otherDirectionBuses)
-                : (!strictScoped && otherDirectionBuses.length
+            const otherBusRows = (!strictScoped && otherDirectionBuses.length
                     ? `<details class="live-route-details"${approaching.length ? "" : " open"}><summary>${otherDirectionBuses.length} on this route, direction not verified</summary>${rows(otherDirectionBuses)}</details>`
                     : "");
             const linesNote = routeNames.length > 1 && live.alightStop
